@@ -5,7 +5,69 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { UserRole } from "@/types/auth";
 import { UserIcon, LockIcon, EyeIcon, EyeOffIcon, ShieldCheckIcon } from "./Icons";
-import { authApi, setAuthToken } from "@/lib/api";
+import {
+  authApi,
+  getOfflineDemoUsers,
+  isNetworkError,
+  setAuthToken,
+} from "@/lib/api";
+
+const PORTAL_ROLES: readonly UserRole[] = [
+  "student",
+  "faculty",
+  "admin",
+  "hod",
+  "accountant",
+  "librarian",
+];
+
+const ROLE_CONFIG: Record<
+  UserRole,
+  { label: string; placeholder: string; helper: string; demoId: string; demoPass: string }
+> = {
+  student: {
+    label: "User ID / Roll No.",
+    placeholder: "e.g. 21CS1005",
+    helper: "Student roll number as listed on your Identity Card",
+    demoId: "21CS1005",
+    demoPass: "Student@2026",
+  },
+  faculty: {
+    label: "Faculty Employee ID",
+    placeholder: "e.g. FAC-204",
+    helper: "Departmental faculty identification code",
+    demoId: "FAC-204",
+    demoPass: "Faculty@2026",
+  },
+  admin: {
+    label: "Admin / Staff ID",
+    placeholder: "e.g. ADM-01",
+    helper: "Central ERP administrator credentials",
+    demoId: "ADM-01",
+    demoPass: "Admin@2026",
+  },
+  hod: {
+    label: "HOD Department Code",
+    placeholder: "e.g. HOD-CSE-01",
+    helper: "Department head executive credentials",
+    demoId: "HOD-CSE-01",
+    demoPass: "Hod@2026",
+  },
+  accountant: {
+    label: "Accountant / Bursar ID",
+    placeholder: "e.g. ACC-OFF-09",
+    helper: "Finance and accounts desk identifier",
+    demoId: "ACC-OFF-09",
+    demoPass: "Accounts@2026",
+  },
+  librarian: {
+    label: "Librarian ID",
+    placeholder: "e.g. LIB-HEAD-03",
+    helper: "Central repository OPAC operator code",
+    demoId: "LIB-HEAD-03",
+    demoPass: "Library@2026",
+  },
+};
 
 export function LoginForm() {
   const router = useRouter();
@@ -18,58 +80,10 @@ export function LoginForm() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
-  const roleConfig: Record<
-    UserRole,
-    { label: string; placeholder: string; helper: string; demoId: string; demoPass: string }
-  > = {
-    student: {
-      label: "User ID / Roll No.",
-      placeholder: "e.g. 21CS1005",
-      helper: "Student roll number as listed on your Identity Card",
-      demoId: "21CS1005",
-      demoPass: "Student@2026",
-    },
-    faculty: {
-      label: "Faculty Employee ID",
-      placeholder: "e.g. FAC-204",
-      helper: "Departmental faculty identification code",
-      demoId: "FAC-204",
-      demoPass: "Faculty@2026",
-    },
-    admin: {
-      label: "Admin / Staff ID",
-      placeholder: "e.g. ADM-01",
-      helper: "Central ERP administrator credentials",
-      demoId: "ADM-01",
-      demoPass: "Admin@2026",
-    },
-    hod: {
-      label: "HOD Department Code",
-      placeholder: "e.g. HOD-CSE-01",
-      helper: "Department head executive credentials",
-      demoId: "HOD-CSE-01",
-      demoPass: "Hod@2026",
-    },
-    accountant: {
-      label: "Accountant / Bursar ID",
-      placeholder: "e.g. ACC-OFF-09",
-      helper: "Finance and accounts desk identifier",
-      demoId: "ACC-OFF-09",
-      demoPass: "Accounts@2026",
-    },
-    librarian: {
-      label: "Librarian ID",
-      placeholder: "e.g. LIB-HEAD-03",
-      helper: "Central repository OPAC operator code",
-      demoId: "LIB-HEAD-03",
-      demoPass: "Library@2026",
-    },
-  };
-
   const handleRoleChange = (newRole: UserRole) => {
     setRole(newRole);
-    setIdentifier(roleConfig[newRole].demoId);
-    setPassword(roleConfig[newRole].demoPass);
+    setIdentifier(ROLE_CONFIG[newRole].demoId);
+    setPassword(ROLE_CONFIG[newRole].demoPass);
     setErrorMsg(null);
     setSuccessMsg(null);
   };
@@ -80,7 +94,7 @@ export function LoginForm() {
     setSuccessMsg(null);
 
     if (!identifier.trim()) {
-      setErrorMsg(`Please enter your ${roleConfig[role].label}.`);
+      setErrorMsg(`Please enter your ${ROLE_CONFIG[role].label}.`);
       return;
     }
     if (!password) {
@@ -90,10 +104,12 @@ export function LoginForm() {
 
     setIsLoading(true);
 
+    const trimmedId = identifier.trim();
+    const emailParam = trimmedId.includes("@")
+      ? trimmedId.toLowerCase()
+      : `${trimmedId.toLowerCase()}@abctech.edu`;
+
     try {
-      const emailParam = identifier.includes("@")
-        ? identifier
-        : `${identifier.toLowerCase()}@abctech.edu`;
       const res = await authApi.login({
         email: emailParam,
         password,
@@ -102,12 +118,60 @@ export function LoginForm() {
         setAuthToken(res.token);
         localStorage.setItem("edusphere_user", JSON.stringify(res));
       }
+      const returnedRole = (res?.role || role).toLowerCase() as UserRole;
+      const targetRole = PORTAL_ROLES.includes(returnedRole) ? returnedRole : role;
       setSuccessMsg(
-        `Welcome, ${res?.name || identifier}! Secure session initialized for ${role.toUpperCase()} portal.`
+        `Welcome, ${res?.name || trimmedId}! Secure session initialized for ${targetRole.toUpperCase()} portal.`
       );
-      router.push(`/${role}`);
-    } catch (err: any) {
-      setErrorMsg(err?.message || "Invalid credentials. Please check your ID and password.");
+      router.push(`/${targetRole}`);
+    } catch (err: unknown) {
+      const demo = ROLE_CONFIG[role];
+      const expectedDemoEmail = `${demo.demoId.toLowerCase()}@abctech.edu`;
+
+      if (isNetworkError(err)) {
+        const registeredMatch = getOfflineDemoUsers().find(
+          (u) => u.email === emailParam && u.password === password
+        );
+        const isBuiltInDemoMatch =
+          emailParam === expectedDemoEmail && password === demo.demoPass;
+
+        if (registeredMatch || isBuiltInDemoMatch) {
+          const matchedRole = (
+            registeredMatch?.role.toLowerCase() || role
+          ) as UserRole;
+          const targetRole = PORTAL_ROLES.includes(matchedRole) ? matchedRole : role;
+          const userPayload = {
+            token: "demo-offline-token",
+            tokenType: "Bearer",
+            userId: 0,
+            name: registeredMatch?.name || trimmedId,
+            email: emailParam,
+            role: targetRole.toUpperCase(),
+          };
+          setAuthToken(userPayload.token);
+          localStorage.setItem("edusphere_user", JSON.stringify(userPayload));
+          setSuccessMsg(
+            `Offline preview session started for ${targetRole.toUpperCase()} portal (backend unreachable).`
+          );
+          router.push(`/${targetRole}`);
+          return;
+        }
+
+        setErrorMsg(
+          "Cannot reach backend at http://localhost:8080. Start the backend server, or use the pre-filled demo credentials for offline preview."
+        );
+        return;
+      }
+
+      const message =
+        err instanceof Error
+          ? err.message
+          : "Invalid credentials. Please check your ID and password.";
+      const hint =
+        emailParam === expectedDemoEmail
+          ? " Demo accounts are not pre-seeded in the backend — register first via New Registration."
+          : "";
+      setErrorMsg(`${message}${hint}`);
     } finally {
       setIsLoading(false);
     }
@@ -115,7 +179,6 @@ export function LoginForm() {
 
   return (
     <div>
-      {/* Title matching Blueprint 1.1 */}
       <div className="text-center mb-6">
         <h2 className="text-2xl font-bold text-slate-900 tracking-tight">
           Welcome Back !
@@ -125,7 +188,6 @@ export function LoginForm() {
         </p>
       </div>
 
-      {/* Role Tabs */}
       <div className="mb-5 space-y-2">
         <div className="flex rounded-lg bg-slate-100 p-1 border border-slate-200">
           {(["student", "faculty", "admin"] as UserRole[]).map((r) => (
@@ -144,7 +206,6 @@ export function LoginForm() {
           ))}
         </div>
 
-        {/* Secondary Roles Pills */}
         <div className="flex items-center justify-center gap-1.5 pt-0.5">
           <span className="text-[10px] uppercase font-bold text-slate-400 mr-1">Other Portals:</span>
           {(["hod", "accountant", "librarian"] as UserRole[]).map((r) => (
@@ -178,10 +239,9 @@ export function LoginForm() {
       )}
 
       <form onSubmit={handleSubmit} className="space-y-4">
-        {/* User ID / Roll No. */}
         <div>
           <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-            {roleConfig[role].label}
+            {ROLE_CONFIG[role].label}
           </label>
           <div className="relative">
             <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
@@ -191,33 +251,32 @@ export function LoginForm() {
               type="text"
               value={identifier}
               onChange={(e) => setIdentifier(e.target.value)}
-              placeholder={roleConfig[role].placeholder}
+              placeholder={ROLE_CONFIG[role].placeholder}
               className="w-full pl-10 pr-3 py-2.5 text-sm bg-white border border-slate-300 rounded-lg text-slate-900 placeholder:text-slate-400 focus:outline-hidden focus:ring-2 focus:ring-blue-600 focus:border-transparent transition"
             />
           </div>
           <span className="text-[11px] text-slate-500 mt-1 block">
-            {roleConfig[role].helper}
+            {ROLE_CONFIG[role].helper}
           </span>
         </div>
 
-        {/* Password */}
         <div>
           <div className="flex items-center justify-between mb-1.5">
             <label className="block text-xs font-semibold text-slate-700">
               Password
             </label>
-            <a
-              href="#forgot"
-              onClick={(e) => {
-                e.preventDefault();
-                alert(
-                  `Password Reset Instructions:\nPlease visit your college registrar desk or contact admin with ${roleConfig[role].label}: ${identifier}`
+            <button
+              type="button"
+              onClick={() => {
+                setErrorMsg(null);
+                setSuccessMsg(
+                  `Demo password for ${role.toUpperCase()} (${ROLE_CONFIG[role].demoId}): ${ROLE_CONFIG[role].demoPass} — or contact registrar desk.`
                 );
               }}
-              className="text-xs font-semibold text-blue-700 hover:text-blue-800 hover:underline"
+              className="text-xs font-semibold text-blue-700 hover:text-blue-800 hover:underline cursor-pointer"
             >
               Forgot Password ?
-            </a>
+            </button>
           </div>
           <div className="relative">
             <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
@@ -244,7 +303,6 @@ export function LoginForm() {
           </div>
         </div>
 
-        {/* Options Row */}
         <div className="flex items-center justify-between pt-1">
           <label className="flex items-center gap-2 cursor-pointer text-xs text-slate-600 select-none">
             <input
@@ -257,7 +315,6 @@ export function LoginForm() {
           </label>
         </div>
 
-        {/* Big Solid Login Button (Matches Wireframe 1.1) */}
         <button
           type="submit"
           disabled={isLoading}
@@ -277,23 +334,22 @@ export function LoginForm() {
         </button>
       </form>
 
-      {/* Footer link to Admin/Signup */}
       <div className="mt-6 pt-4 border-t border-slate-200 text-center text-xs text-slate-600">
         Don&apos;t have an account?{" "}
         <Link href="/signup" className="text-blue-700 font-semibold hover:underline">
           Register New Account
         </Link>
         {" "}&bull;{" "}
-        <a
-          href="#contact-admin"
-          onClick={(e) => {
-            e.preventDefault();
-            alert("Contact Administrative Office:\nAdministrative Wing, 1st Floor, Room 102.\nEmail: admin.erp@abctech.edu");
+        <button
+          type="button"
+          onClick={() => {
+            setErrorMsg(null);
+            setSuccessMsg("Administrative Office: Room 102, 1st Floor • admin.erp@abctech.edu");
           }}
-          className="text-slate-500 hover:text-slate-700 hover:underline"
+          className="text-slate-500 hover:text-slate-700 hover:underline cursor-pointer"
         >
           Contact Admin
-        </a>
+        </button>
       </div>
     </div>
   );

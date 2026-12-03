@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { UserRole, UserProfile, MOCK_STUDENT_USER } from "@/types/auth";
-import { getAuthToken } from "@/lib/api";
+import { getAuthToken, readLocal } from "@/lib/api";
 import { Sidebar } from "./Sidebar";
 import { Header } from "./Header";
 
@@ -24,35 +24,53 @@ export function PortalShell({
 }: PortalShellProps) {
   const router = useRouter();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [activeUser, setActiveUser] = useState<UserProfile>(user);
 
   useEffect(() => {
     const token = getAuthToken();
     if (!token) {
       router.push("/login");
+      return;
     }
-  }, [router]);
+
+    const stored = readLocal<{ name?: string; email?: string; role?: string } | null>(
+      "edusphere_user",
+      null
+    );
+    if (stored?.name && stored.role?.toLowerCase() === role) {
+      const parts = stored.name.trim().split(/\s+/);
+      const initials =
+        parts.length >= 2
+          ? `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase()
+          : stored.name.slice(0, 2).toUpperCase();
+      Promise.resolve().then(() =>
+        setActiveUser({
+          ...user,
+          name: stored.name!,
+          email: stored.email || user.email,
+          initials,
+        })
+      );
+    }
+  }, [router, role, user]);
 
   return (
     <div className="min-h-screen bg-slate-100 text-slate-800 antialiased">
-      {/* Fixed Full Height (100vh) Sidebar */}
       <Sidebar
         role={role}
-        user={user}
+        user={activeUser}
         isOpenMobile={mobileMenuOpen}
         onCloseMobile={() => setMobileMenuOpen(false)}
       />
 
-      {/* Main Viewport Container (Offset by Sidebar Width on Desktop) */}
       <div className="md:pl-64 flex flex-col min-h-screen min-w-0">
-        {/* Sticky Top Header */}
         <Header
-          user={user}
+          user={activeUser}
           onOpenMobile={() => setMobileMenuOpen(true)}
           title={headerTitle}
           subtitle={headerSubtitle}
         />
 
-        {/* Scrollable Page Body */}
         <main className="flex-1 p-4 sm:p-6 md:p-8 max-w-7xl w-full mx-auto">
           {children}
         </main>

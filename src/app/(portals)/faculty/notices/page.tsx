@@ -1,13 +1,14 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
-  BellIcon,
   MagnifyingGlassIcon,
   CalendarIcon,
   ShieldCheckIcon,
   ArrowDownTrayIcon,
+  XMarkIcon,
 } from "@/components/Icons";
+import { readLocal, writeLocal } from "@/lib/api";
 
 interface FacultyNotice {
   id: number;
@@ -75,11 +76,28 @@ export default function FacultyNoticesPage() {
   const [notices, setNotices] = useState<FacultyNotice[]>(INITIAL_NOTICES);
   const [filterCategory, setFilterCategory] = useState<string>("ALL");
   const [searchQuery, setSearchQuery] = useState("");
+  const [previewNotice, setPreviewNotice] = useState<FacultyNotice | null>(null);
+
+  useEffect(() => {
+    const ackIds = readLocal<number[]>("edusphere_faculty_notices_ack", []);
+    if (ackIds.length > 0) {
+      Promise.resolve().then(() =>
+        setNotices((prev) =>
+          prev.map((n) => (ackIds.includes(n.id) ? { ...n, acknowledged: true } : n))
+        )
+      );
+    }
+  }, []);
 
   const handleAcknowledge = (id: number) => {
-    setNotices((prev) =>
-      prev.map((n) => (n.id === id ? { ...n, acknowledged: true } : n))
-    );
+    setNotices((prev) => {
+      const updated = prev.map((n) => (n.id === id ? { ...n, acknowledged: true } : n));
+      writeLocal(
+        "edusphere_faculty_notices_ack",
+        updated.filter((n) => n.acknowledged).map((n) => n.id)
+      );
+      return updated;
+    });
   };
 
   const filteredNotices = notices.filter((n) => {
@@ -106,7 +124,6 @@ export default function FacultyNoticesPage() {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
       <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-xs flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
           <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
@@ -123,7 +140,6 @@ export default function FacultyNoticesPage() {
         </div>
       </div>
 
-      {/* Filter and Search Bar */}
       <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs flex flex-col sm:flex-row gap-3 items-center justify-between">
         <div className="flex items-center gap-2 overflow-x-auto w-full sm:w-auto pb-1 sm:pb-0">
           {["ALL", "DUTY", "MEETING", "EXAM", "CIRCULAR"].map((cat) => (
@@ -154,7 +170,6 @@ export default function FacultyNoticesPage() {
         </div>
       </div>
 
-      {/* Notices Feed */}
       <div className="space-y-3">
         {filteredNotices.map((notice) => (
           <div
@@ -200,10 +215,14 @@ export default function FacultyNoticesPage() {
 
             <div className="mt-4 pt-3 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               {notice.attachmentName ? (
-                <div className="flex items-center gap-1.5 text-xs text-blue-600 hover:text-blue-800 font-medium cursor-pointer">
+                <button
+                  type="button"
+                  onClick={() => setPreviewNotice(notice)}
+                  className="flex items-center gap-1.5 text-xs text-blue-600 hover:text-blue-800 font-medium cursor-pointer"
+                >
                   <ArrowDownTrayIcon className="w-4 h-4" />
                   <span>{notice.attachmentName}</span>
-                </div>
+                </button>
               ) : (
                 <span className="text-xs text-slate-400">No attachments</span>
               )}
@@ -234,6 +253,46 @@ export default function FacultyNoticesPage() {
           </div>
         )}
       </div>
+
+      {previewNotice && (
+        <div className="fixed inset-0 bg-slate-900/60 z-50 flex items-center justify-center p-4 backdrop-blur-xs">
+          <div className="bg-white rounded-xl shadow-xl border border-slate-200 max-w-md w-full overflow-hidden">
+            <div className="p-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+              <h2 className="text-sm font-bold text-slate-900">{previewNotice.attachmentName}</h2>
+              <button
+                type="button"
+                onClick={() => setPreviewNotice(null)}
+                className="text-slate-400 hover:text-slate-600 p-1 cursor-pointer"
+              >
+                <XMarkIcon className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="p-5 space-y-3 text-xs">
+              <div className="font-bold text-slate-900">{previewNotice.title}</div>
+              <div className="text-slate-500">Issued by {previewNotice.issuedBy} &bull; {previewNotice.date}</div>
+              <p className="text-slate-700 leading-relaxed bg-slate-50 p-3 rounded-lg border border-slate-200">
+                {previewNotice.summary}
+              </p>
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setPreviewNotice(null)}
+                  className="px-4 py-2 font-semibold text-slate-600 hover:bg-slate-100 rounded-lg cursor-pointer"
+                >
+                  Close
+                </button>
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="px-4 py-2 font-bold bg-blue-600 text-white rounded-lg hover:bg-blue-700 cursor-pointer"
+                >
+                  Print / Save PDF
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

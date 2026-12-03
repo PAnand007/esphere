@@ -34,7 +34,6 @@ export function AttendanceOverview() {
           setOverallPct(avg);
         }
       } catch {
-        // Fallback
       }
     }
     loadAttendance();
@@ -57,7 +56,6 @@ export function AttendanceOverview() {
           </span>
         </div>
 
-        {/* Circular Progress Meter */}
         <div className="py-6 flex flex-col sm:flex-row items-center justify-around gap-6">
           <div className="relative w-36 h-36 flex items-center justify-center shrink-0">
             <svg className="w-full h-full transform -rotate-90" viewBox="0 0 100 100">
@@ -91,7 +89,6 @@ export function AttendanceOverview() {
             </div>
           </div>
 
-          {/* Theory vs Practical Breakdown */}
           <div className="w-full sm:w-60 space-y-3">
             <div>
               <div className="flex justify-between text-xs font-semibold mb-1">
@@ -120,7 +117,6 @@ export function AttendanceOverview() {
           </div>
         </div>
 
-        {/* Subject Breakdown List */}
         <div className="mt-2 divide-y divide-slate-100 border-t border-slate-100">
           {subjectAttendance.map((sub) => (
             <div key={sub.code} className="py-2.5 flex items-center justify-between text-xs">

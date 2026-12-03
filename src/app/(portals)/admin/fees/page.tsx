@@ -1,15 +1,12 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
-  CreditCardIcon,
   PlusIcon,
   CheckIcon,
   XMarkIcon,
-  ShieldCheckIcon,
-  ExclamationTriangleIcon,
 } from "@/components/Icons";
-import { adminApi } from "@/lib/api";
+import { adminApi, readLocal, writeLocal } from "@/lib/api";
 
 interface FeeDemandRecord {
   id: number;
@@ -86,6 +83,11 @@ export default function AdminFeesPage() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [notification, setNotification] = useState<string | null>(null);
 
+  useEffect(() => {
+    const saved = readLocal<FeeDemandRecord[] | null>("edusphere_admin_fees", null);
+    if (saved) Promise.resolve().then(() => setFeeRecords(saved));
+  }, []);
+
   const [formData, setFormData] = useState({
     rollNo: "",
     name: "",
@@ -99,6 +101,17 @@ export default function AdminFeesPage() {
     setTimeout(() => setNotification(null), 3500);
   };
 
+  const handleMarkPaid = (id: number) => {
+    setFeeRecords((prev) => {
+      const updated = prev.map((r) =>
+        r.id === id ? { ...r, paidFees: r.totalFees, dueFees: 0, status: "PAID" as const } : r
+      );
+      writeLocal("edusphere_admin_fees", updated);
+      return updated;
+    });
+    showNotification("Marked fee account as PAID.");
+  };
+
   const handleCreateFeeDemand = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formData.rollNo.trim() || !formData.name.trim()) return;
@@ -110,7 +123,6 @@ export default function AdminFeesPage() {
         academicYear: "2026-27",
       });
     } catch {
-      // offline fallback
     }
 
     const newRecord: FeeDemandRecord = {
@@ -125,7 +137,11 @@ export default function AdminFeesPage() {
       status: "OVERDUE",
     };
 
-    setFeeRecords((prev) => [newRecord, ...prev]);
+    setFeeRecords((prev) => {
+      const updated = [newRecord, ...prev];
+      writeLocal("edusphere_admin_fees", updated);
+      return updated;
+    });
     setIsModalOpen(false);
     showNotification(`Fee demand of ₹ ${formData.totalFees.toLocaleString("en-IN")} generated for ${formData.rollNo}.`);
     setFormData({ rollNo: "", name: "", branch: "Computer Science", totalFees: 125000, lastDate: "2026-12-15" });
@@ -137,7 +153,6 @@ export default function AdminFeesPage() {
 
   return (
     <div className="space-y-6">
-      {/* Header Banner */}
       <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-xs flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
           <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
@@ -165,7 +180,6 @@ export default function AdminFeesPage() {
         </div>
       )}
 
-      {/* KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-xs">
           <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Total Billed Demand</span>
@@ -196,7 +210,6 @@ export default function AdminFeesPage() {
         </div>
       </div>
 
-      {/* Fee Registry Table */}
       <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
         <div className="p-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
           <h2 className="text-sm font-bold text-slate-900 tracking-wide">
@@ -219,6 +232,7 @@ export default function AdminFeesPage() {
                 <th className="px-4 py-3 text-right">Outstanding</th>
                 <th className="px-4 py-3 text-center">Due Date</th>
                 <th className="px-4 py-3 text-center">Status</th>
+                <th className="px-4 py-3 text-right">Action</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 font-medium">
@@ -258,6 +272,19 @@ export default function AdminFeesPage() {
                       {r.status}
                     </span>
                   </td>
+                  <td className="px-4 py-3 text-right">
+                    {r.status !== "PAID" ? (
+                      <button
+                        type="button"
+                        onClick={() => handleMarkPaid(r.id)}
+                        className="text-xs font-bold text-blue-600 hover:text-blue-800 cursor-pointer"
+                      >
+                        Mark Paid
+                      </button>
+                    ) : (
+                      <span className="text-[11px] text-slate-400">Settled</span>
+                    )}
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -265,7 +292,6 @@ export default function AdminFeesPage() {
         </div>
       </div>
 
-      {/* Modal: Generate Fee Demand */}
       {isModalOpen && (
         <div className="fixed inset-0 bg-slate-900/60 z-50 flex items-center justify-center p-4 backdrop-blur-xs">
           <div className="bg-white rounded-xl shadow-xl border border-slate-200 max-w-md w-full overflow-hidden">
@@ -345,7 +371,6 @@ export default function AdminFeesPage() {
                 </div>
               </div>
 
-              {/* Installment breakdown preview */}
               <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg text-xs space-y-1">
                 <span className="font-bold text-slate-700 block text-[11px] uppercase">
                   Installment Schedule Breakdown (Auto-Calculated)

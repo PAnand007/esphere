@@ -12,7 +12,6 @@ interface AuthLayoutProps {
 export function AuthLayout({ children, activeTab }: AuthLayoutProps) {
   return (
     <div className="min-h-screen bg-slate-100 flex flex-col justify-between text-slate-800 antialiased">
-      {/* Top Institutional Header Bar */}
       <header className="bg-white border-b border-slate-200 px-6 py-3.5 shadow-xs">
         <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3">
           <div className="flex items-center gap-3">
@@ -41,11 +40,8 @@ export function AuthLayout({ children, activeTab }: AuthLayoutProps) {
         </div>
       </header>
 
-      {/* Main Content Area */}
       <main className="flex-1 max-w-5xl w-full mx-auto p-4 sm:p-6 md:p-8 flex flex-col items-center justify-center">
-        {/* Main Card Container */}
         <div className="w-full max-w-xl bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-          {/* Card Navigation Tabs */}
           <div className="grid grid-cols-2 bg-slate-50 border-b border-slate-200 text-sm font-medium">
             <Link
               href="/login"
@@ -69,12 +65,10 @@ export function AuthLayout({ children, activeTab }: AuthLayoutProps) {
             </Link>
           </div>
 
-          {/* Form Body */}
           <div className="p-6 sm:p-8">
             {children}
           </div>
 
-          {/* Institutional Blueprint Hints Footer (Matches Wireframe 1.1 Hints) */}
           <div className="bg-slate-50 border-t border-slate-200 px-6 py-3 text-xs text-slate-500 flex flex-wrap items-center justify-center gap-x-6 gap-y-1">
             <span className="inline-flex items-center gap-1">
               <ShieldCheckIcon className="w-3.5 h-3.5 text-blue-600" />
@@ -89,7 +83,6 @@ export function AuthLayout({ children, activeTab }: AuthLayoutProps) {
           </div>
         </div>
 
-        {/* IT Helpdesk Help Link */}
         <p className="text-center text-xs text-slate-500 mt-5">
           Need assistance or forgot your credentials?{" "}
           <a
@@ -105,7 +98,6 @@ export function AuthLayout({ children, activeTab }: AuthLayoutProps) {
         </p>
       </main>
 
-      {/* Institutional Footer */}
       <footer className="bg-white border-t border-slate-200 py-3 text-center text-xs text-slate-500">
         <div className="max-w-6xl mx-auto px-4 flex flex-col sm:flex-row justify-between items-center gap-2">
           <span>&copy; 2026 ABC Institute of Technology. All rights reserved.</span>

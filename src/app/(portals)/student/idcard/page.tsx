@@ -1,8 +1,25 @@
 "use client";
 
-import React from "react";
+import React, { useState, useEffect } from "react";
+import { readLocal } from "@/lib/api";
 
 export default function IDCardPage() {
+  const [studentName, setStudentName] = useState("Rahul Sharma");
+
+  useEffect(() => {
+    const stored = readLocal<{ name?: string; role?: string } | null>("edusphere_user", null);
+    if (stored?.name && stored.role?.toLowerCase() === "student") {
+      Promise.resolve().then(() => setStudentName(stored.name!));
+    }
+  }, []);
+
+  const initials = studentName
+    .trim()
+    .split(/\s+/)
+    .map((p) => p[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase() || "RS";
   return (
     <div className="space-y-6 max-w-xl mx-auto">
       <div className="text-center">
@@ -14,9 +31,7 @@ export default function IDCardPage() {
         </p>
       </div>
 
-      {/* ID Card Graphic Container (Matches Wireframe 1.7) */}
       <div className="bg-white rounded-2xl border-2 border-slate-300 shadow-md overflow-hidden">
-        {/* Card Header */}
         <div className="bg-blue-700 text-white p-5 text-center">
           <div className="text-xs font-bold uppercase tracking-widest text-blue-200">
             ABC Institute of Technology
@@ -26,21 +41,18 @@ export default function IDCardPage() {
           </div>
         </div>
 
-        {/* Card Body */}
         <div className="p-6 flex flex-col sm:flex-row items-center gap-6">
-          {/* Avatar Photo */}
           <div className="w-28 h-32 rounded-xl bg-slate-100 border-2 border-slate-300 flex flex-col items-center justify-center text-slate-400 shrink-0">
             <div className="w-16 h-16 rounded-full bg-slate-200 flex items-center justify-center font-bold text-lg text-slate-600">
-              RS
+              {initials}
             </div>
             <span className="text-[10px] text-slate-500 font-semibold mt-2">PHOTO</span>
           </div>
 
-          {/* Student Credentials */}
           <div className="flex-1 space-y-1.5 text-xs text-center sm:text-left">
             <div>
               <span className="text-slate-400 block text-[10px] uppercase font-semibold">Student Name</span>
-              <span className="text-base font-extrabold text-slate-900">Rahul Sharma</span>
+              <span className="text-base font-extrabold text-slate-900">{studentName}</span>
             </div>
             <div>
               <span className="text-slate-400 block text-[10px] uppercase font-semibold">Roll Number</span>
@@ -63,9 +75,7 @@ export default function IDCardPage() {
           </div>
         </div>
 
-        {/* Barcode & Verification Footer */}
         <div className="bg-slate-50 p-5 border-t border-slate-200 flex flex-col items-center">
-          {/* Native SVG Barcode representation */}
           <div className="w-48 h-10 flex items-center justify-center gap-1">
             {[4, 2, 6, 2, 3, 5, 2, 6, 3, 2, 5, 4, 2, 6, 2, 3, 5, 2, 4, 3, 6, 2].map((w, idx) => (
               <span key={idx} className="bg-slate-900 h-8 inline-block" style={{ width: `${w}px` }}></span>
@@ -83,7 +93,7 @@ export default function IDCardPage() {
       <div className="flex justify-center gap-3">
         <button
           type="button"
-          onClick={() => alert("Downloading Digital ID Card (PDF)...")}
+          onClick={() => window.print()}
           className="px-5 py-2.5 bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold rounded-lg shadow-xs transition cursor-pointer"
         >
           Download PDF ID Card

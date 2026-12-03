@@ -1,22 +1,24 @@
 "use client";
 
 import React from "react";
+import Link from "next/link";
 import {
   CalendarIcon,
   ClipboardDocumentListIcon,
   DocumentCheckIcon,
   CreditCardIcon,
   IdentificationIcon,
+  BellIcon,
 } from "@/components/Icons";
 
 export function QuickAccessGrid() {
   const quickAccessItems = [
-    { title: "Timetable", desc: "Weekly class schedule", icon: CalendarIcon, href: "#timetable" },
-    { title: "Internal Marks", desc: "Tests & assignments", icon: ClipboardDocumentListIcon, href: "#marks" },
-    { title: "Exam Timetable", desc: "Mid & End Sem dates", icon: DocumentCheckIcon, href: "#exam-dates" },
-    { title: "Assignments", desc: "2 submissions pending", icon: ClipboardDocumentListIcon, href: "#assignments" },
-    { title: "Fee Receipts", desc: "Download paid receipts", icon: CreditCardIcon, href: "#receipts" },
-    { title: "Digital ID Card", desc: "Barcode & details", icon: IdentificationIcon, href: "#id-card" },
+    { title: "Attendance", desc: "Subject-wise records", icon: CalendarIcon, href: "/student/attendance" },
+    { title: "Internal Marks", desc: "Tests & assignments", icon: ClipboardDocumentListIcon, href: "/student/marks" },
+    { title: "Exam Timetable", desc: "Mid & End Sem dates", icon: DocumentCheckIcon, href: "/student/exams" },
+    { title: "Notices", desc: "Campus announcements", icon: BellIcon, href: "/student/notices" },
+    { title: "Fee Receipts", desc: "Pay & view receipts", icon: CreditCardIcon, href: "/student/fees" },
+    { title: "Digital ID Card", desc: "Barcode & details", icon: IdentificationIcon, href: "/student/idcard" },
   ];
 
   return (
@@ -34,13 +36,9 @@ export function QuickAccessGrid() {
         {quickAccessItems.map((item) => {
           const Icon = item.icon;
           return (
-            <a
+            <Link
               key={item.title}
               href={item.href}
-              onClick={(e) => {
-                e.preventDefault();
-                alert(`Navigating to ${item.title} module.`);
-              }}
               className="p-4 rounded-lg border border-slate-200 bg-slate-50 hover:bg-white hover:border-blue-600 hover:shadow-xs transition flex flex-col items-center text-center group cursor-pointer"
             >
               <div className="w-10 h-10 rounded-lg bg-blue-50 text-blue-700 border border-blue-200 flex items-center justify-center group-hover:bg-blue-600 group-hover:text-white transition">
@@ -52,7 +50,7 @@ export function QuickAccessGrid() {
               <span className="text-[10px] text-slate-500 mt-0.5">
                 {item.desc}
               </span>
-            </a>
+            </Link>
           );
         })}
       </div>

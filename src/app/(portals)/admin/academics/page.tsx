@@ -9,7 +9,7 @@ import {
   XMarkIcon,
   CheckIcon,
 } from "@/components/Icons";
-import { adminApi } from "@/lib/api";
+import { adminApi, readLocal, writeLocal } from "@/lib/api";
 
 interface CourseItem {
   courseId: number;
@@ -47,11 +47,9 @@ export default function AdminAcademicsPage() {
   const [courses, setCourses] = useState<CourseItem[]>(INITIAL_COURSES);
   const [subjects, setSubjects] = useState<SubjectItem[]>(INITIAL_SUBJECTS);
 
-  // Modals
   const [isCourseModalOpen, setIsCourseModalOpen] = useState(false);
   const [isSubjectModalOpen, setIsSubjectModalOpen] = useState(false);
 
-  // Forms
   const [courseForm, setCourseForm] = useState({
     courseName: "Bachelor of Technology (B.Tech)",
     branch: "",
@@ -68,6 +66,14 @@ export default function AdminAcademicsPage() {
   const [notification, setNotification] = useState<string | null>(null);
 
   useEffect(() => {
+    const savedCourses = readLocal<CourseItem[] | null>("edusphere_admin_courses", null);
+    const savedSubjects = readLocal<SubjectItem[] | null>("edusphere_admin_subjects", null);
+    if (savedCourses || savedSubjects) {
+      Promise.resolve().then(() => {
+        if (savedCourses) setCourses(savedCourses);
+        if (savedSubjects) setSubjects(savedSubjects);
+      });
+    }
     async function loadData() {
       try {
         const [cData, sData] = await Promise.all([adminApi.getCourses(), adminApi.getSubjects()]);
@@ -94,7 +100,6 @@ export default function AdminAcademicsPage() {
           );
         }
       } catch {
-        // Fallback to local initial state
       }
     }
     loadData();
@@ -116,7 +121,11 @@ export default function AdminAcademicsPage() {
       durationYears: courseForm.durationYears,
     };
 
-    setCourses((prev) => [...prev, newCourse]);
+    setCourses((prev) => {
+      const updated = [...prev, newCourse];
+      writeLocal("edusphere_admin_courses", updated);
+      return updated;
+    });
     setIsCourseModalOpen(false);
     showNotification(`New degree program added: ${courseForm.courseName} (${courseForm.branch})`);
     setCourseForm({ courseName: "Bachelor of Technology (B.Tech)", branch: "", durationYears: "4 Years" });
@@ -127,9 +136,12 @@ export default function AdminAcademicsPage() {
     try {
       await adminApi.deleteCourse(id);
     } catch {
-      // offline fallback
     }
-    setCourses((prev) => prev.filter((c) => c.courseId !== id));
+    setCourses((prev) => {
+      const updated = prev.filter((c) => c.courseId !== id);
+      writeLocal("edusphere_admin_courses", updated);
+      return updated;
+    });
     showNotification(`Degree program removed.`);
   };
 
@@ -147,7 +159,11 @@ export default function AdminAcademicsPage() {
       courseName: matchedCourse ? matchedCourse.branch : "Computer Science",
     };
 
-    setSubjects((prev) => [...prev, newSubject]);
+    setSubjects((prev) => {
+      const updated = [...prev, newSubject];
+      writeLocal("edusphere_admin_subjects", updated);
+      return updated;
+    });
     setIsSubjectModalOpen(false);
     showNotification(`Added subject ${newSubject.subjectCode} to curriculum.`);
     setSubjectForm({ subjectCode: "", subjectName: "", semester: 5, courseId: courses[0]?.courseId || 1 });
@@ -158,15 +174,17 @@ export default function AdminAcademicsPage() {
     try {
       await adminApi.deleteSubject(id);
     } catch {
-      // offline fallback
     }
-    setSubjects((prev) => prev.filter((s) => s.subjectId !== id));
+    setSubjects((prev) => {
+      const updated = prev.filter((s) => s.subjectId !== id);
+      writeLocal("edusphere_admin_subjects", updated);
+      return updated;
+    });
     showNotification(`Subject ${code} removed.`);
   };
 
   return (
     <div className="space-y-6">
-      {/* Header Banner */}
       <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-xs flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
           <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
@@ -207,7 +225,6 @@ export default function AdminAcademicsPage() {
         </div>
       )}
 
-      {/* Tabs */}
       <div className="flex border-b border-slate-200 gap-4">
         <button
           type="button"
@@ -236,7 +253,6 @@ export default function AdminAcademicsPage() {
         </button>
       </div>
 
-      {/* Tab 1: Courses */}
       {activeTab === "COURSES" && (
         <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
           <div className="overflow-x-auto">
@@ -283,7 +299,6 @@ export default function AdminAcademicsPage() {
         </div>
       )}
 
-      {/* Tab 2: Subjects */}
       {activeTab === "SUBJECTS" && (
         <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
           <div className="overflow-x-auto">
@@ -330,7 +345,6 @@ export default function AdminAcademicsPage() {
         </div>
       )}
 
-      {/* Modal: Add Degree Course */}
       {isCourseModalOpen && (
         <div className="fixed inset-0 bg-slate-900/60 z-50 flex items-center justify-center p-4 backdrop-blur-xs">
           <div className="bg-white rounded-xl shadow-xl border border-slate-200 max-w-md w-full overflow-hidden">
@@ -404,7 +418,6 @@ export default function AdminAcademicsPage() {
         </div>
       )}
 
-      {/* Modal: Add Subject */}
       {isSubjectModalOpen && (
         <div className="fixed inset-0 bg-slate-900/60 z-50 flex items-center justify-center p-4 backdrop-blur-xs">
           <div className="bg-white rounded-xl shadow-xl border border-slate-200 max-w-md w-full overflow-hidden">

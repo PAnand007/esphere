@@ -1,17 +1,6 @@
-/**
- * EduSphere Backend API Client
- * Maps 1-to-1 to Spring Boot REST Endpoints in STUDENT/backend:
- * - Public Auth: /api/auth
- * - Student Portal: /api/student
- * - Faculty Portal: /api/faculty
- * - Admin Portal: /api/admin
- * - Examinations: /api/exams
- * - Fee Ledger: /api/fees
- */
-
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080";
+export const USE_BACKEND = process.env.NEXT_PUBLIC_USE_BACKEND === "true";
 
-// Helper to retrieve JWT Token from localStorage if in browser
 export function getAuthToken(): string | null {
   if (typeof window === "undefined") return null;
   return localStorage.getItem("edusphere_token");
@@ -30,8 +19,52 @@ export function clearAuthToken() {
   }
 }
 
-// Universal fetch wrapper with Authorization Bearer header
+export interface OfflineDemoUser {
+  name: string;
+  email: string;
+  password: string;
+  role: string;
+}
+
+const OFFLINE_DEMO_USERS_KEY = "edusphere_demo_users";
+
+export function isNetworkError(err: unknown): boolean {
+  return err instanceof TypeError;
+}
+
+export function readLocal<T>(key: string, fallback: T): T {
+  if (typeof window === "undefined") return fallback;
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+export function writeLocal<T>(key: string, value: T): void {
+  if (typeof window === "undefined") return;
+  localStorage.setItem(key, JSON.stringify(value));
+}
+
+export function saveOfflineDemoUser(user: OfflineDemoUser) {
+  if (typeof window === "undefined") return;
+  const users = getOfflineDemoUsers().filter(
+    (u) => u.email.toLowerCase() !== user.email.toLowerCase()
+  );
+  users.push({ ...user, email: user.email.trim().toLowerCase() });
+  writeLocal(OFFLINE_DEMO_USERS_KEY, users);
+}
+
+export function getOfflineDemoUsers(): OfflineDemoUser[] {
+  return readLocal<OfflineDemoUser[]>(OFFLINE_DEMO_USERS_KEY, []);
+}
+
 async function request<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
+  if (!USE_BACKEND) {
+    throw new TypeError("Standalone frontend mode");
+  }
+
   const token = getAuthToken();
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
@@ -39,7 +72,7 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
   };
 
   if (token) {
-    headers["Authorization"] = `Bearer ${token}`;
+    headers.Authorization = `Bearer ${token}`;
   }
 
   const response = await fetch(`${API_BASE_URL}${endpoint}`, {
@@ -53,12 +86,10 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
       const errorData = await response.json();
       if (errorData.message) errorMsg = errorData.message;
     } catch {
-      // fallback to status text
     }
     throw new Error(errorMsg);
   }
 
-  // Handle 204 No Content
   if (response.status === 204) {
     return {} as T;
   }
@@ -66,32 +97,38 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
   return response.json();
 }
 
-// -------------------------------------------------------------
-// 1. AUTH API (/api/auth)
-// -------------------------------------------------------------
-export const authApi = {
-  login: (data: { email: string; password: string }) =>
-    request<{ token: string; tokenType: string; userId: number; name: string; email: string; role: string }>(
-      "/api/auth/login",
-      {
-        method: "POST",
-        body: JSON.stringify(data),
-      }
-    ),
-
-  register: (data: { name: string; email: string; password: string; role: string; phone?: string; department?: string }) =>
-    request<{ token: string; tokenType: string; userId: number; name: string; email: string; role: string }>(
-      "/api/auth/register",
-      {
-        method: "POST",
-        body: JSON.stringify(data),
-      }
-    ),
+type AuthResult = {
+  token: string;
+  tokenType: string;
+  userId: number;
+  name: string;
+  email: string;
+  role: string;
 };
 
-// -------------------------------------------------------------
-// 2. STUDENT PORTAL API (/api/student)
-// -------------------------------------------------------------
+export const authApi = {
+  login: (data: { email: string; password: string }) =>
+    request<AuthResult>("/api/auth/login", {
+      method: "POST",
+      body: JSON.stringify(data),
+    }),
+
+  register: (data: {
+    name: string;
+    email: string;
+    password: string;
+    role: string;
+    phone?: string;
+    department?: string;
+    rollNo?: string;
+    currentYear?: number;
+  }) =>
+    request<AuthResult>("/api/auth/register", {
+      method: "POST",
+      body: JSON.stringify(data),
+    }),
+};
+
 export const studentApi = {
   getDashboard: () =>
     request<{
@@ -127,25 +164,20 @@ export const studentApi = {
   getNotices: () => request<any[]>("/api/student/notices"),
 };
 
-// -------------------------------------------------------------
-// 3. FACULTY PORTAL API (/api/faculty)
-// -------------------------------------------------------------
 export const facultyApi = {
   markAttendance: (data: {
     subjectId: number;
     date: string;
     records?: Array<{ studentId: number; status: "PRESENT" | "ABSENT" | "LEAVE" }>;
     entries?: Array<{ studentId: number; status: "PRESENT" | "ABSENT" | "LEAVE" }>;
-  }) => {
-    const payload = {
-      ...data,
-      entries: data.entries ?? data.records ?? [],
-    };
-    return request<any[]>("/api/faculty/attendance/mark", {
+  }) =>
+    request<any[]>("/api/faculty/attendance/mark", {
       method: "POST",
-      body: JSON.stringify(payload),
-    });
-  },
+      body: JSON.stringify({
+        ...data,
+        entries: data.entries ?? data.records ?? [],
+      }),
+    }),
 
   addMarks: (data: {
     studentId: number;
@@ -155,16 +187,14 @@ export const facultyApi = {
     maxMarks: number;
     obtainedMarks?: number;
     marksObtained?: number;
-  }) => {
-    const payload = {
-      ...data,
-      obtainedMarks: data.obtainedMarks ?? data.marksObtained ?? 0,
-    };
-    return request<any>("/api/faculty/marks", {
+  }) =>
+    request<any>("/api/faculty/marks", {
       method: "POST",
-      body: JSON.stringify(payload),
-    });
-  },
+      body: JSON.stringify({
+        ...data,
+        obtainedMarks: data.obtainedMarks ?? data.marksObtained ?? 0,
+      }),
+    }),
 
   updateMarks: (
     id: number,
@@ -177,21 +207,16 @@ export const facultyApi = {
       obtainedMarks?: number;
       marksObtained?: number;
     }
-  ) => {
-    const payload = {
-      ...data,
-      obtainedMarks: data.obtainedMarks ?? data.marksObtained ?? 0,
-    };
-    return request<any>(`/api/faculty/marks/${id}`, {
+  ) =>
+    request<any>(`/api/faculty/marks/${id}`, {
       method: "PUT",
-      body: JSON.stringify(payload),
-    });
-  },
+      body: JSON.stringify({
+        ...data,
+        obtainedMarks: data.obtainedMarks ?? data.marksObtained ?? 0,
+      }),
+    }),
 };
 
-// -------------------------------------------------------------
-// 4. ADMIN PORTAL API (/api/admin)
-// -------------------------------------------------------------
 export const adminApi = {
   getDashboard: () =>
     request<{
@@ -203,7 +228,6 @@ export const adminApi = {
       collectionEfficiency: number;
     }>("/api/admin/dashboard"),
 
-  // Students CRUD
   getStudents: () => request<any[]>("/api/admin/students"),
   getStudent: (id: number) => request<any>(`/api/admin/students/${id}`),
   updateStudent: (id: number, data: any) =>
@@ -216,7 +240,6 @@ export const adminApi = {
       method: "DELETE",
     }),
 
-  // Faculty CRUD
   getFaculty: () => request<any[]>("/api/admin/faculty"),
   createFaculty: (data: any) =>
     request<any>("/api/admin/faculty", {
@@ -233,7 +256,6 @@ export const adminApi = {
       method: "DELETE",
     }),
 
-  // Courses & Subjects
   getCourses: () => request<any[]>("/api/admin/courses"),
   createCourse: (data: { courseName: string; courseCode: string; durationYears: number }) =>
     request<any>("/api/admin/courses", {
@@ -256,7 +278,6 @@ export const adminApi = {
       method: "DELETE",
     }),
 
-  // Notices
   getNotices: () => request<any[]>("/api/admin/notices"),
   createNotice: (data: { title: string; description: string; targetRole: string }) =>
     request<any>("/api/admin/notices", {
@@ -268,7 +289,6 @@ export const adminApi = {
       method: "DELETE",
     }),
 
-  // Fees
   createFeeStructure: (data: { studentId: number; totalAmount: number; academicYear: string }) =>
     request<any>("/api/admin/fees", {
       method: "POST",
@@ -276,9 +296,6 @@ export const adminApi = {
     }),
 };
 
-// -------------------------------------------------------------
-// 5. EXAMS & FEES
-// -------------------------------------------------------------
 export const examApi = {
   getAll: () => request<any[]>("/api/exams"),
   getBySemester: (sem: number) => request<any[]>(`/api/exams/semester/${sem}`),
@@ -296,15 +313,12 @@ export const feeApi = {
     amount?: number;
     amountPaid?: number;
     paymentMode?: string;
-  }) => {
-    const payload = {
-      installmentId: data.installmentId,
-      amountPaid: data.amountPaid ?? data.amount,
-    };
-    return request<any>("/api/fees/pay", {
+  }) =>
+    request<any>("/api/fees/pay", {
       method: "POST",
-      body: JSON.stringify(payload),
-    });
-  },
+      body: JSON.stringify({
+        ...data,
+        amountPaid: data.amountPaid ?? data.amount ?? 0,
+      }),
+    }),
 };
-

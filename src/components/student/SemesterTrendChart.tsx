@@ -22,10 +22,8 @@ export function SemesterTrendChart() {
           </p>
         </div>
 
-        {/* Native Accessible Bar Chart */}
         <div className="pt-8 pb-4">
           <div className="h-48 w-full flex items-end justify-between gap-2 sm:gap-4 px-2 border-b border-slate-200 relative">
-            {/* Dotted 75% threshold guide line */}
             <div
               className="absolute w-full border-b border-dashed border-red-400 z-10 pointer-events-none"
               style={{ bottom: "75%" }}
@@ -58,7 +56,6 @@ export function SemesterTrendChart() {
           </div>
         </div>
 
-        {/* Status Note */}
         <div className="mt-4 p-3 bg-slate-50 rounded-lg border border-slate-200 text-xs text-slate-600 flex items-center justify-between">
           <span>Current Term: <strong>Semester 5</strong></span>
           <span className="text-blue-700 font-bold">82.0% Overall</span>

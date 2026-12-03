@@ -1,4 +1,5 @@
 import { Metadata } from "next";
+import Link from "next/link";
 import { SummaryMetrics } from "@/components/student/SummaryMetrics";
 import { AttendanceOverview } from "@/components/student/AttendanceOverview";
 import { SemesterTrendChart } from "@/components/student/SemesterTrendChart";
@@ -14,7 +15,6 @@ export const metadata: Metadata = {
 export default function StudentDashboardPage() {
   return (
     <div className="space-y-6">
-      {/* Welcome Greeting Banner (Matches Blueprint 1.2) */}
       <div className="bg-white p-5 sm:p-6 rounded-xl border border-slate-200 shadow-xs flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
           <div className="flex items-center gap-2">
@@ -36,7 +36,6 @@ export default function StudentDashboardPage() {
         </div>
       </div>
 
-      {/* Urgent Announcement Alert */}
       <div className="p-4 bg-amber-50 border border-amber-200 rounded-xl flex items-start gap-3">
         <BellIcon className="w-5 h-5 text-amber-700 mt-0.5 shrink-0" />
         <div className="flex-1 text-xs">
@@ -47,18 +46,16 @@ export default function StudentDashboardPage() {
             Examinations commence from 15th November 2026. Hall tickets will be released on your portal after fee clearance.
           </div>
         </div>
-        <a
-          href="#exam-dates"
+        <Link
+          href="/student/exams"
           className="text-xs font-bold text-amber-900 underline hover:text-amber-950 shrink-0"
         >
           View Timetable
-        </a>
+        </Link>
       </div>
 
-      {/* 4 Summary Cards Component */}
       <SummaryMetrics />
 
-      {/* Middle Section: Attendance Overview + Semester Graph & Today Schedule */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <div className="lg:col-span-7">
           <AttendanceOverview />
@@ -70,7 +67,6 @@ export default function StudentDashboardPage() {
         </div>
       </div>
 
-      {/* Bottom Section: Quick Access Grid Component */}
       <QuickAccessGrid />
     </div>
   );

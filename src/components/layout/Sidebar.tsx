@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { UserRole, UserProfile } from "@/types/auth";
 import { ROLE_NAVIGATION } from "@/config/navigation";
+import { clearAuthToken } from "@/lib/api";
 import {
   AcademicCapIcon,
   XMarkIcon,
@@ -24,7 +25,6 @@ export function Sidebar({ role, user, isOpenMobile, onCloseMobile }: SidebarProp
 
   return (
     <>
-      {/* Mobile Drawer Backdrop */}
       {isOpenMobile && (
         <div
           onClick={onCloseMobile}
@@ -32,15 +32,12 @@ export function Sidebar({ role, user, isOpenMobile, onCloseMobile }: SidebarProp
         />
       )}
 
-      {/* Fixed Viewport Height Sidebar */}
       <aside
         className={`fixed inset-y-0 left-0 z-50 w-64 h-screen bg-slate-900 text-slate-200 flex flex-col justify-between transition-transform duration-200 ease-in-out md:translate-x-0 ${
           isOpenMobile ? "translate-x-0" : "-translate-x-full"
         }`}
       >
-        {/* Top: Portal Branding & User Profile (Fixed at top of sidebar) */}
         <div className="shrink-0">
-          {/* Institution Header */}
           <div className="p-4 sm:p-5 border-b border-slate-800 flex items-center justify-between">
             <div className="flex items-center gap-3">
               <div className="w-9 h-9 rounded-lg bg-blue-600 flex items-center justify-center text-white shrink-0 shadow-xs">
@@ -66,7 +63,6 @@ export function Sidebar({ role, user, isOpenMobile, onCloseMobile }: SidebarProp
             </button>
           </div>
 
-          {/* User Profile Quick Glance */}
           <div className="p-3 mx-3 my-3 bg-slate-800/80 rounded-lg border border-slate-700/60">
             <div className="flex items-center gap-2.5">
               <div className="w-8 h-8 rounded-full bg-blue-500/20 border border-blue-400/30 flex items-center justify-center text-blue-400 shrink-0 font-bold text-xs">
@@ -84,7 +80,6 @@ export function Sidebar({ role, user, isOpenMobile, onCloseMobile }: SidebarProp
           </div>
         </div>
 
-        {/* Middle: Navigation Links (Scrolls internally if screen is short) */}
         <nav className="flex-1 overflow-y-auto px-3 py-1 space-y-1">
           {navItems.map((item) => {
             const Icon = item.icon;
@@ -120,10 +115,10 @@ export function Sidebar({ role, user, isOpenMobile, onCloseMobile }: SidebarProp
           })}
         </nav>
 
-        {/* Bottom: Sign Out (Fixed at bottom of sidebar) */}
         <div className="shrink-0 p-4 border-t border-slate-800 space-y-2">
           <Link
             href="/login"
+            onClick={clearAuthToken}
             className="flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-semibold text-red-300 hover:bg-red-950/40 hover:text-red-200 transition-colors"
           >
             <ArrowRightOnRectangleIcon className="w-4 h-4" />

@@ -3,23 +3,57 @@
 import React, { useState, useEffect } from "react";
 import { studentApi } from "@/lib/api";
 
-const DEFAULT_COMPONENTS = [
-  { name: "Assignment 1", max: 10, obt: 8, pct: "80%" },
-  { name: "Assignment 2", max: 10, obt: 9, pct: "90%" },
-  { name: "Sessional Test 1", max: 20, obt: 16, pct: "80%" },
-  { name: "Sessional Test 2", max: 20, obt: 15, pct: "75%" },
-  { name: "Attendance Weightage", max: 10, obt: 8, pct: "80%" },
-];
+const SUBJECT_MARKS: Record<
+  string,
+  Array<{ name: string; max: number; obt: number; pct: string }>
+> = {
+  CS301: [
+    { name: "Assignment 1", max: 10, obt: 8, pct: "80%" },
+    { name: "Assignment 2", max: 10, obt: 9, pct: "90%" },
+    { name: "Sessional Test 1", max: 20, obt: 16, pct: "80%" },
+    { name: "Sessional Test 2", max: 20, obt: 15, pct: "75%" },
+    { name: "Attendance Weightage", max: 10, obt: 8, pct: "80%" },
+  ],
+  CS302: [
+    { name: "Assignment 1", max: 10, obt: 9, pct: "90%" },
+    { name: "Assignment 2", max: 10, obt: 8, pct: "80%" },
+    { name: "Sessional Test 1", max: 20, obt: 17, pct: "85%" },
+    { name: "Sessional Test 2", max: 20, obt: 18, pct: "90%" },
+    { name: "Attendance Weightage", max: 10, obt: 9, pct: "90%" },
+  ],
+  CS303: [
+    { name: "Assignment 1", max: 10, obt: 7, pct: "70%" },
+    { name: "Assignment 2", max: 10, obt: 8, pct: "80%" },
+    { name: "Sessional Test 1", max: 20, obt: 14, pct: "70%" },
+    { name: "Sessional Test 2", max: 20, obt: 16, pct: "80%" },
+    { name: "Attendance Weightage", max: 10, obt: 8, pct: "80%" },
+  ],
+  CS304: [
+    { name: "Assignment 1", max: 10, obt: 8, pct: "80%" },
+    { name: "Assignment 2", max: 10, obt: 7, pct: "70%" },
+    { name: "Sessional Test 1", max: 20, obt: 15, pct: "75%" },
+    { name: "Sessional Test 2", max: 20, obt: 17, pct: "85%" },
+    { name: "Attendance Weightage", max: 10, obt: 8, pct: "80%" },
+  ],
+  CS305: [
+    { name: "Assignment 1", max: 10, obt: 9, pct: "90%" },
+    { name: "Assignment 2", max: 10, obt: 9, pct: "90%" },
+    { name: "Sessional Test 1", max: 20, obt: 18, pct: "90%" },
+    { name: "Sessional Test 2", max: 20, obt: 16, pct: "80%" },
+    { name: "Attendance Weightage", max: 10, obt: 9, pct: "90%" },
+  ],
+};
 
 export default function MarksPage() {
-  const [components, setComponents] = useState(DEFAULT_COMPONENTS);
+  const [selectedSubject, setSelectedSubject] = useState("CS301");
+  const [apiComponents, setApiComponents] = useState<typeof SUBJECT_MARKS["CS301"] | null>(null);
 
   useEffect(() => {
     async function loadMarks() {
       try {
         const data = await studentApi.getInternalMarks();
         if (data && Array.isArray(data) && data.length > 0) {
-          setComponents(
+          setApiComponents(
             data.map((m: any) => {
               const obtained = m.obtainedMarks ?? m.marksObtained ?? 0;
               const max = m.maxMarks || 20;
@@ -33,11 +67,17 @@ export default function MarksPage() {
           );
         }
       } catch {
-        // Fallback
       }
     }
     loadMarks();
   }, []);
+
+  const components = selectedSubject === "CS301" && apiComponents
+    ? apiComponents
+    : SUBJECT_MARKS[selectedSubject] || SUBJECT_MARKS.CS301;
+  const totalMax = components.reduce((acc, c) => acc + c.max, 0);
+  const totalObtained = components.reduce((acc, c) => acc + c.obt, 0);
+  const totalPct = totalMax > 0 ? ((totalObtained / totalMax) * 100).toFixed(1) : "0.0";
 
   return (
     <div className="space-y-6">
@@ -51,17 +91,20 @@ export default function MarksPage() {
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <select className="text-xs bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-slate-800 font-semibold">
-            <option>Data Structures & Algorithms (CS301)</option>
-            <option>Operating Systems (CS302)</option>
-            <option>DBMS (CS303)</option>
-            <option>Computer Networks (CS304)</option>
-            <option>Software Engineering (CS305)</option>
+          <select
+            value={selectedSubject}
+            onChange={(e) => setSelectedSubject(e.target.value)}
+            className="text-xs bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-slate-800 font-semibold cursor-pointer"
+          >
+            <option value="CS301">Data Structures & Algorithms (CS301)</option>
+            <option value="CS302">Operating Systems (CS302)</option>
+            <option value="CS303">DBMS (CS303)</option>
+            <option value="CS304">Computer Networks (CS304)</option>
+            <option value="CS305">Software Engineering (CS305)</option>
           </select>
         </div>
       </div>
 
-      {/* Marks Table (Matches Wireframe 1.4) */}
       <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
@@ -84,9 +127,9 @@ export default function MarksPage() {
               ))}
               <tr className="bg-blue-50/50 font-bold text-slate-900 border-t-2 border-slate-200">
                 <td className="py-3.5 px-4 uppercase tracking-wider">Total Score</td>
-                <td className="py-3.5 px-4 text-center font-mono">70</td>
-                <td className="py-3.5 px-4 text-center font-mono text-blue-700 text-sm">56</td>
-                <td className="py-3.5 px-4 text-center text-sm font-extrabold text-blue-700">80.0%</td>
+                <td className="py-3.5 px-4 text-center font-mono">{totalMax}</td>
+                <td className="py-3.5 px-4 text-center font-mono text-blue-700 text-sm">{totalObtained}</td>
+                <td className="py-3.5 px-4 text-center text-sm font-extrabold text-blue-700">{totalPct}%</td>
               </tr>
             </tbody>
           </table>

@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { ShieldCheckIcon } from "@/components/Icons";
-import { facultyApi } from "@/lib/api";
+import { facultyApi, readLocal, writeLocal } from "@/lib/api";
 
 interface StudentAttendanceRecord {
   id: number;
@@ -11,20 +11,27 @@ interface StudentAttendanceRecord {
   status: "PRESENT" | "ABSENT" | "LEAVE";
 }
 
+const DEFAULT_ROSTER: StudentAttendanceRecord[] = [
+  { id: 1, rollNo: "21CS1001", name: "Aarav Patel", status: "PRESENT" },
+  { id: 2, rollNo: "21CS1002", name: "Ananya Iyer", status: "PRESENT" },
+  { id: 3, rollNo: "21CS1005", name: "Rahul Sharma", status: "PRESENT" },
+  { id: 4, rollNo: "21CS1008", name: "Rohan Gupta", status: "ABSENT" },
+  { id: 5, rollNo: "21CS1012", name: "Sneha Reddy", status: "PRESENT" },
+  { id: 6, rollNo: "21CS1015", name: "Vikram Malhotra", status: "LEAVE" },
+];
+
 export default function FacultyAttendancePage() {
   const [subject, setSubject] = useState("CS302");
   const [date, setDate] = useState("2026-11-01");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const [roster, setRoster] = useState<StudentAttendanceRecord[]>(DEFAULT_ROSTER);
 
-  const [roster, setRoster] = useState<StudentAttendanceRecord[]>([
-    { id: 1, rollNo: "21CS1001", name: "Aarav Patel", status: "PRESENT" },
-    { id: 2, rollNo: "21CS1002", name: "Ananya Iyer", status: "PRESENT" },
-    { id: 3, rollNo: "21CS1005", name: "Rahul Sharma", status: "PRESENT" },
-    { id: 4, rollNo: "21CS1008", name: "Rohan Gupta", status: "ABSENT" },
-    { id: 5, rollNo: "21CS1012", name: "Sneha Reddy", status: "PRESENT" },
-    { id: 6, rollNo: "21CS1015", name: "Vikram Malhotra", status: "LEAVE" },
-  ]);
+  useEffect(() => {
+    const saved = readLocal<Record<string, StudentAttendanceRecord[]>>("edusphere_faculty_attendance", {});
+    const key = `${subject}_${date}`;
+    Promise.resolve().then(() => setRoster(saved[key] || DEFAULT_ROSTER));
+  }, [subject, date]);
 
   const toggleStatus = (id: number, newStatus: "PRESENT" | "ABSENT" | "LEAVE") => {
     setRoster((prev) =>
@@ -51,8 +58,10 @@ export default function FacultyAttendancePage() {
         })),
       });
     } catch {
-      // Offline fallback
     } finally {
+      const saved = readLocal<Record<string, StudentAttendanceRecord[]>>("edusphere_faculty_attendance", {});
+      saved[`${subject}_${date}`] = roster;
+      writeLocal("edusphere_faculty_attendance", saved);
       setIsSubmitting(false);
       const presentCount = roster.filter((r) => r.status === "PRESENT").length;
       setSuccessMsg(
@@ -90,7 +99,6 @@ export default function FacultyAttendancePage() {
         </div>
       )}
 
-      {/* Filter / Controls */}
       <form onSubmit={handleSubmit} className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
         <div className="p-4 bg-slate-50 border-b border-slate-200 grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
@@ -127,7 +135,6 @@ export default function FacultyAttendancePage() {
           </div>
         </div>
 
-        {/* Student Roster Table */}
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead className="bg-slate-100/70 border-b border-slate-200 text-slate-600 font-bold uppercase tracking-wider text-[11px]">

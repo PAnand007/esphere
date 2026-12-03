@@ -4,7 +4,7 @@ export interface UserProfile {
   id: string;
   name: string;
   role: UserRole;
-  identifier: string; // Roll No, Faculty ID, Admin ID
+  identifier: string;
   department?: string;
   year?: string;
   email: string;

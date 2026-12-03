@@ -1,9 +1,9 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import Link from "next/link";
+import { readLocal, writeLocal } from "@/lib/api";
 import {
-  AcademicCapIcon,
   ClipboardDocumentListIcon,
   DocumentCheckIcon,
   ClockIcon,
@@ -99,11 +99,16 @@ export default function FacultyCoursesPage() {
   const [courses, setCourses] = useState<FacultyCourse[]>(INITIAL_COURSES);
   const [selectedCourseId, setSelectedCourseId] = useState<number>(1);
 
+  useEffect(() => {
+    const saved = readLocal<FacultyCourse[] | null>("edusphere_faculty_courses", null);
+    if (saved) Promise.resolve().then(() => setCourses(saved));
+  }, []);
+
   const selectedCourse = courses.find((c) => c.id === selectedCourseId) || courses[0];
 
   const toggleModuleCompletion = (courseId: number, unitIndex: number) => {
-    setCourses((prev) =>
-      prev.map((crs) => {
+    setCourses((prev) => {
+      const updated = prev.map((crs) => {
         if (crs.id !== courseId) return crs;
         const newModules = [...crs.syllabusModules];
         newModules[unitIndex] = {
@@ -119,13 +124,14 @@ export default function FacultyCoursesPage() {
           syllabusModules: newModules,
           completedLectures: newCompleted,
         };
-      })
-    );
+      });
+      writeLocal("edusphere_faculty_courses", updated);
+      return updated;
+    });
   };
 
   return (
     <div className="space-y-6">
-      {/* Header Banner */}
       <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-xs flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
           <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
@@ -153,7 +159,6 @@ export default function FacultyCoursesPage() {
         </div>
       </div>
 
-      {/* Course Cards Grid */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         {courses.map((course) => {
           const progressPct = Math.round((course.completedLectures / course.totalPlannedLectures) * 100);
@@ -193,7 +198,6 @@ export default function FacultyCoursesPage() {
                 </div>
               </div>
 
-              {/* Progress */}
               <div className="mt-4">
                 <div className="flex items-center justify-between text-xs font-medium mb-1">
                   <span className="text-slate-500">Syllabus Progress</span>
@@ -216,7 +220,6 @@ export default function FacultyCoursesPage() {
         })}
       </div>
 
-      {/* Selected Course Detailed Workspace */}
       <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
         <div className="p-5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-50">
           <div>
@@ -247,7 +250,6 @@ export default function FacultyCoursesPage() {
           </div>
         </div>
 
-        {/* Modules Syllabus Checklist */}
         <div className="p-5">
           <h3 className="text-xs font-bold uppercase text-slate-500 tracking-wider mb-3">
             Syllabus Units &amp; Completion Status (Click checkbox to update)

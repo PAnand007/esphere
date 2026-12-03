@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { ShieldCheckIcon } from "@/components/Icons";
-import { facultyApi } from "@/lib/api";
+import { facultyApi, readLocal, writeLocal } from "@/lib/api";
 
 interface StudentMarksRecord {
   id: number;
@@ -11,20 +11,27 @@ interface StudentMarksRecord {
   obtained: number;
 }
 
+const DEFAULT_STUDENTS: StudentMarksRecord[] = [
+  { id: 1, rollNo: "21CS1001", name: "Aarav Patel", obtained: 9 },
+  { id: 2, rollNo: "21CS1002", name: "Ananya Iyer", obtained: 8 },
+  { id: 3, rollNo: "21CS1005", name: "Rahul Sharma", obtained: 8 },
+  { id: 4, rollNo: "21CS1008", name: "Rohan Gupta", obtained: 7 },
+  { id: 5, rollNo: "21CS1012", name: "Sneha Reddy", obtained: 10 },
+];
+
 export default function FacultyMarksPage() {
   const [subject, setSubject] = useState("CS301");
   const [component, setComponent] = useState("Assignment 1");
   const [maxMarks, setMaxMarks] = useState(10);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const [students, setStudents] = useState<StudentMarksRecord[]>(DEFAULT_STUDENTS);
 
-  const [students, setStudents] = useState<StudentMarksRecord[]>([
-    { id: 1, rollNo: "21CS1001", name: "Aarav Patel", obtained: 9 },
-    { id: 2, rollNo: "21CS1002", name: "Ananya Iyer", obtained: 8 },
-    { id: 3, rollNo: "21CS1005", name: "Rahul Sharma", obtained: 8 },
-    { id: 4, rollNo: "21CS1008", name: "Rohan Gupta", obtained: 7 },
-    { id: 5, rollNo: "21CS1012", name: "Sneha Reddy", obtained: 10 },
-  ]);
+  useEffect(() => {
+    const saved = readLocal<Record<string, StudentMarksRecord[]>>("edusphere_faculty_marks", {});
+    const key = `${subject}_${component}`;
+    Promise.resolve().then(() => setStudents(saved[key] || DEFAULT_STUDENTS));
+  }, [subject, component]);
 
   const updateScore = (id: number, val: number) => {
     setStudents((prev) =>
@@ -51,11 +58,13 @@ export default function FacultyMarksPage() {
         )
       );
     } catch {
-      // Offline fallback
     } finally {
+      const saved = readLocal<Record<string, StudentMarksRecord[]>>("edusphere_faculty_marks", {});
+      saved[`${subject}_${component}`] = students;
+      writeLocal("edusphere_faculty_marks", saved);
       setIsSubmitting(false);
       setSuccessMsg(
-        `Internal marks successfully saved for ${subject} &bull; ${component} (Max: ${maxMarks}).`
+        `Internal marks successfully saved for ${subject} • ${component} (Max: ${maxMarks}).`
       );
     }
   };
@@ -76,7 +85,7 @@ export default function FacultyMarksPage() {
       {successMsg && (
         <div className="p-4 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl text-xs font-medium flex items-center gap-2">
           <ShieldCheckIcon className="w-4 h-4 text-emerald-600 shrink-0" />
-          <span dangerouslySetInnerHTML={{ __html: successMsg }} />
+          <span>{successMsg}</span>
         </div>
       )}
 
@@ -137,7 +146,6 @@ export default function FacultyMarksPage() {
           </div>
         </div>
 
-        {/* Student Marks Table */}
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead className="bg-slate-100/70 border-b border-slate-200 text-slate-600 font-bold uppercase tracking-wider text-[11px]">

@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { studentApi, feeApi } from "@/lib/api";
+import { studentApi, feeApi, readLocal, writeLocal } from "@/lib/api";
+import { CheckIcon, XMarkIcon } from "@/components/Icons";
 
 const DEFAULT_INSTALLMENTS = [
   { id: 1, name: "1st Installment", due: "30 Aug 2026", amount: 21250, paidDate: "28 Aug 2026", status: "Paid", action: "Download Receipt" },
@@ -10,6 +11,8 @@ const DEFAULT_INSTALLMENTS = [
   { id: 4, name: "4th Installment", due: "30 Aug 2027", amount: 21250, paidDate: "-", status: "Upcoming", action: "Scheduled" },
 ];
 
+const FEES_KEY = "edusphere_student_fees";
+
 export default function FeesPage() {
   const [installments, setInstallments] = useState(DEFAULT_INSTALLMENTS);
   const [totalFees, setTotalFees] = useState(85000);
@@ -17,8 +20,19 @@ export default function FeesPage() {
   const [dueFees, setDueFees] = useState(32500);
   const [lastDate, setLastDate] = useState("30 May 2027");
   const [isPaying, setIsPaying] = useState(false);
+  const [statusBanner, setStatusBanner] = useState<string | null>(null);
+  const [receiptInst, setReceiptInst] = useState<(typeof DEFAULT_INSTALLMENTS)[0] | null>(null);
 
   useEffect(() => {
+    const saved = readLocal<typeof DEFAULT_INSTALLMENTS | null>(FEES_KEY, null);
+    if (saved) {
+      Promise.resolve().then(() => {
+        setInstallments(saved);
+        const paid = saved.filter((i) => i.status === "Paid").reduce((s, i) => s + i.amount, 0);
+        setPaidFees(paid);
+        setDueFees(Math.max(0, 85000 - paid));
+      });
+    }
     async function loadFees() {
       try {
         const data = await studentApi.getFees();
@@ -29,7 +43,6 @@ export default function FeesPage() {
           if (data.lastDate) setLastDate(data.lastDate);
         }
       } catch {
-        // Fallback
       }
     }
     loadFees();
@@ -37,7 +50,7 @@ export default function FeesPage() {
 
   const handlePay = async (inst: (typeof DEFAULT_INSTALLMENTS)[0]) => {
     if (inst.status === "Paid") {
-      alert(`Receipt for ${inst.name} downloaded.`);
+      setReceiptInst(inst);
       return;
     }
     if (inst.status !== "Due") return;
@@ -50,20 +63,19 @@ export default function FeesPage() {
         paymentMode: "UPI",
       });
     } catch {
-      // Offline fallback
     }
 
-    setInstallments((prev) =>
-      prev.map((item) =>
-        item.id === inst.id
-          ? { ...item, status: "Paid", paidDate: "Today", action: "Download Receipt" }
-          : item
-      )
+    const updated = installments.map((item) =>
+      item.id === inst.id
+        ? { ...item, status: "Paid", paidDate: "Today", action: "Download Receipt" }
+        : item
     );
+    setInstallments(updated);
+    writeLocal(FEES_KEY, updated);
     setPaidFees((prev) => prev + inst.amount);
     setDueFees((prev) => Math.max(0, prev - inst.amount));
     setIsPaying(false);
-    alert(`Payment of ₹ ${inst.amount.toLocaleString("en-IN")} successful for ${inst.name}!`);
+    setStatusBanner(`Payment of ₹ ${inst.amount.toLocaleString("en-IN")} successful for ${inst.name}.`);
   };
 
   return (
@@ -77,7 +89,13 @@ export default function FeesPage() {
         </p>
       </div>
 
-      {/* 4 Summary Fee Cards (Matches Wireframe 1.6) */}
+      {statusBanner && (
+        <div className="p-4 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl text-xs font-semibold flex items-center gap-2">
+          <CheckIcon className="w-4 h-4 text-emerald-600 shrink-0" />
+          <span>{statusBanner}</span>
+        </div>
+      )}
+
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-xs">
           <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Total Annual Fee</span>
@@ -101,7 +119,6 @@ export default function FeesPage() {
         </div>
       </div>
 
-      {/* Installment Table */}
       <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
@@ -157,6 +174,57 @@ export default function FeesPage() {
           </table>
         </div>
       </div>
+
+      {receiptInst && (
+        <div className="fixed inset-0 bg-slate-900/60 z-50 flex items-center justify-center p-4 backdrop-blur-xs">
+          <div className="bg-white rounded-xl shadow-xl border border-slate-200 max-w-md w-full overflow-hidden">
+            <div className="p-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+              <h2 className="text-sm font-bold text-slate-900">Fee Payment Receipt</h2>
+              <button
+                type="button"
+                onClick={() => setReceiptInst(null)}
+                className="text-slate-400 hover:text-slate-600 p-1 cursor-pointer"
+              >
+                <XMarkIcon className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="p-5 space-y-3 text-xs">
+              <div className="flex justify-between">
+                <span className="text-slate-500">Receipt No:</span>
+                <span className="font-mono font-bold text-blue-700">REC-2026-00{receiptInst.id}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-500">Installment:</span>
+                <span className="font-bold text-slate-900">{receiptInst.name}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-500">Amount Paid:</span>
+                <span className="font-mono font-bold text-emerald-700">₹ {receiptInst.amount.toLocaleString("en-IN")}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-500">Paid Date:</span>
+                <span className="font-mono">{receiptInst.paidDate}</span>
+              </div>
+              <div className="flex justify-end gap-2 pt-3 border-t border-slate-200">
+                <button
+                  type="button"
+                  onClick={() => setReceiptInst(null)}
+                  className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-lg cursor-pointer"
+                >
+                  Close
+                </button>
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="px-4 py-2 text-xs font-bold bg-blue-700 text-white rounded-lg hover:bg-blue-800 cursor-pointer"
+                >
+                  Print / Save PDF
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

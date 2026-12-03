@@ -43,7 +43,6 @@ export default function AdminDashboardPage() {
           });
         }
       } catch {
-        // Fallback to initial defaults
       }
     }
     loadDashboard();
@@ -105,7 +104,6 @@ export default function AdminDashboardPage() {
 
   return (
     <div className="space-y-6">
-      {/* Top Banner */}
       <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-xs flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
           <div className="flex items-center gap-2">
@@ -139,7 +137,6 @@ export default function AdminDashboardPage() {
         </div>
       </div>
 
-      {/* KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {adminStats.map((st) => {
           const Icon = st.icon;
@@ -168,9 +165,7 @@ export default function AdminDashboardPage() {
         })}
       </div>
 
-      {/* Quick Launchpad & Status Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Department Overview Table (2 cols) */}
         <div className="lg:col-span-2 bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
           <div className="p-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
             <h2 className="text-sm font-bold text-slate-900 tracking-wide">
@@ -219,7 +214,6 @@ export default function AdminDashboardPage() {
           </div>
         </div>
 
-        {/* Right Column: Live Audit Logs */}
         <div className="bg-white rounded-xl border border-slate-200 shadow-xs flex flex-col">
           <div className="p-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
             <h2 className="text-sm font-bold text-slate-900 tracking-wide flex items-center gap-2">

@@ -3,7 +3,12 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { UserIcon, LockIcon, MailIcon, PhoneIcon, EyeIcon, EyeOffIcon, ShieldCheckIcon } from "./Icons";
-import { authApi, setAuthToken } from "@/lib/api";
+import {
+  authApi,
+  isNetworkError,
+  saveOfflineDemoUser,
+  setAuthToken,
+} from "@/lib/api";
 
 type RoleType = "student" | "faculty";
 
@@ -76,25 +81,41 @@ export function SignupForm() {
     setIsLoading(true);
 
     try {
+      const normalizedEmail = email.trim().toLowerCase();
       const res = await authApi.register({
-        name: fullName,
-        email,
+        name: fullName.trim(),
+        email: normalizedEmail,
         password,
         role: role.toUpperCase(),
         phone,
         department,
+        ...(role === "student"
+          ? { rollNo: identifier.trim(), currentYear: Number(year) || undefined }
+          : {}),
       });
       if (res && res.token) {
         setAuthToken(res.token);
+        localStorage.setItem("edusphere_user", JSON.stringify(res));
       }
       setSuccessMsg(
         `Registration submitted for ${fullName} (${identifier}). Account verification complete.`
       );
-    } catch {
-      // Offline fallback
-      setSuccessMsg(
-        `Registration submitted for ${fullName} (${identifier}). Account verification email sent to ${email}.`
-      );
+    } catch (err: unknown) {
+      if (isNetworkError(err)) {
+        saveOfflineDemoUser({
+          name: fullName.trim(),
+          email: email.trim().toLowerCase(),
+          password,
+          role: role.toUpperCase(),
+        });
+        setSuccessMsg(
+          `Offline registration saved for ${fullName} (${identifier}). You can now sign in with ${email.trim().toLowerCase()}.`
+        );
+      } else {
+        setErrorMsg(
+          err instanceof Error ? err.message : "Registration failed. Please check your details."
+        );
+      }
     } finally {
       setIsLoading(false);
     }
@@ -111,7 +132,6 @@ export function SignupForm() {
         </p>
       </div>
 
-      {/* Role Selector */}
       <div className="mb-5">
         <div className="flex rounded-lg bg-slate-100 p-1 border border-slate-200">
           <button
@@ -161,7 +181,6 @@ export function SignupForm() {
       )}
 
       <form onSubmit={handleSubmit} className="space-y-4">
-        {/* Full Name */}
         <div>
           <label className="block text-xs font-semibold text-slate-700 mb-1.5">
             Full Name (As per admission records)
@@ -180,7 +199,6 @@ export function SignupForm() {
           </div>
         </div>
 
-        {/* Identifier: Roll No or Faculty ID */}
         <div>
           <label className="block text-xs font-semibold text-slate-700 mb-1.5">
             {role === "student" ? "Roll Number / Student ID" : "Faculty Employee ID"}
@@ -194,7 +212,6 @@ export function SignupForm() {
           />
         </div>
 
-        {/* Email & Phone */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1.5">
@@ -233,7 +250,6 @@ export function SignupForm() {
           </div>
         </div>
 
-        {/* Department & Academic Year */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1.5">
@@ -283,7 +299,6 @@ export function SignupForm() {
           </div>
         </div>
 
-        {/* Password */}
         <div>
           <div className="flex items-center justify-between mb-1.5">
             <label className="block text-xs font-semibold text-slate-700">
@@ -324,7 +339,6 @@ export function SignupForm() {
           )}
         </div>
 
-        {/* Confirm Password */}
         <div>
           <label className="block text-xs font-semibold text-slate-700 mb-1.5">
             Confirm Password
@@ -343,7 +357,6 @@ export function SignupForm() {
           </div>
         </div>
 
-        {/* Code of Conduct acceptance */}
         <div className="pt-1">
           <label className="flex items-start gap-2 cursor-pointer text-xs text-slate-600 select-none">
             <input
@@ -358,7 +371,6 @@ export function SignupForm() {
           </label>
         </div>
 
-        {/* Submit */}
         <button
           type="submit"
           disabled={isLoading}
@@ -378,7 +390,6 @@ export function SignupForm() {
         </button>
       </form>
 
-      {/* Switch to Login */}
       <div className="mt-6 pt-4 border-t border-slate-200 text-center text-xs text-slate-600">
         Already have an active ERP account?{" "}
         <Link href="/login" className="text-blue-700 font-semibold hover:underline">

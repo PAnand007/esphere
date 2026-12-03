@@ -28,7 +28,6 @@ export default function NoticesPage() {
           );
         }
       } catch {
-        // Fallback
       }
     }
     loadNotices();

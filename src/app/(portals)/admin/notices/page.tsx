@@ -9,7 +9,7 @@ import {
   CalendarIcon,
   XMarkIcon,
 } from "@/components/Icons";
-import { adminApi } from "@/lib/api";
+import { adminApi, readLocal, writeLocal } from "@/lib/api";
 
 interface AdminNoticeItem {
   id: number;
@@ -78,6 +78,8 @@ export default function AdminNoticesPage() {
   });
 
   useEffect(() => {
+    const saved = readLocal<AdminNoticeItem[] | null>("edusphere_admin_notices", null);
+    if (saved) Promise.resolve().then(() => setNotices(saved));
     async function loadNotices() {
       try {
         const data = await adminApi.getNotices();
@@ -94,7 +96,6 @@ export default function AdminNoticesPage() {
           setNotices(mapped);
         }
       } catch {
-        // Fallback to local state
       }
     }
     loadNotices();
@@ -116,7 +117,6 @@ export default function AdminNoticesPage() {
         targetRole: formData.targetRole,
       });
     } catch {
-      // offline fallback
     }
 
     const newNotice: AdminNoticeItem = {
@@ -129,7 +129,11 @@ export default function AdminNoticesPage() {
       urgent: formData.urgent,
     };
 
-    setNotices((prev) => [newNotice, ...prev]);
+    setNotices((prev) => {
+      const updated = [newNotice, ...prev];
+      writeLocal("edusphere_admin_notices", updated);
+      return updated;
+    });
     setIsModalOpen(false);
     showNotification(`Campus notice broadcasted to ${formData.targetRole === "ALL" ? "Entire Campus" : formData.targetRole + "S"}.`);
     setFormData({ title: "", description: "", targetRole: "ALL", urgent: false });
@@ -141,10 +145,13 @@ export default function AdminNoticesPage() {
     try {
       await adminApi.deleteNotice(id);
     } catch {
-      // offline fallback
     }
 
-    setNotices((prev) => prev.filter((n) => n.id !== id));
+    setNotices((prev) => {
+      const updated = prev.filter((n) => n.id !== id);
+      writeLocal("edusphere_admin_notices", updated);
+      return updated;
+    });
     showNotification(`Notice removed from broadcast feed.`);
   };
 
@@ -155,7 +162,6 @@ export default function AdminNoticesPage() {
 
   return (
     <div className="space-y-6">
-      {/* Header Banner */}
       <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-xs flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
           <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
@@ -183,7 +189,6 @@ export default function AdminNoticesPage() {
         </div>
       )}
 
-      {/* Target Filter Tabs */}
       <div className="flex items-center gap-2 border-b border-slate-200 pb-2">
         {[
           { label: "All Broadcasts", val: "ALL" },
@@ -205,7 +210,6 @@ export default function AdminNoticesPage() {
         ))}
       </div>
 
-      {/* Broadcast List */}
       <div className="space-y-3">
         {filteredNotices.map((notice) => (
           <div
@@ -277,7 +281,6 @@ export default function AdminNoticesPage() {
         )}
       </div>
 
-      {/* Modal: Broadcast New Notice */}
       {isModalOpen && (
         <div className="fixed inset-0 bg-slate-900/60 z-50 flex items-center justify-center p-4 backdrop-blur-xs">
           <div className="bg-white rounded-xl shadow-xl border border-slate-200 max-w-lg w-full overflow-hidden">

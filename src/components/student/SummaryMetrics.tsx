@@ -24,7 +24,6 @@ export function SummaryMetrics() {
           });
         }
       } catch {
-        // Fallback
       }
     }
     loadDashboard();

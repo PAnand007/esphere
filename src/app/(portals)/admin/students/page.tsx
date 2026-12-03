@@ -10,7 +10,7 @@ import {
   XMarkIcon,
   CheckIcon,
 } from "@/components/Icons";
-import { adminApi } from "@/lib/api";
+import { adminApi, readLocal, writeLocal } from "@/lib/api";
 
 interface StudentRecord {
   studentId: number;
@@ -99,12 +99,10 @@ export default function AdminStudentsPage() {
   const [selectedBranch, setSelectedBranch] = useState("ALL");
   const [selectedSemester, setSelectedSemester] = useState("ALL");
 
-  // Modal State
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [modalMode, setModalMode] = useState<"ADD" | "EDIT">("ADD");
   const [activeStudentId, setActiveStudentId] = useState<number | null>(null);
 
-  // Form State
   const [formData, setFormData] = useState({
     rollNo: "",
     name: "",
@@ -118,8 +116,9 @@ export default function AdminStudentsPage() {
 
   const [notification, setNotification] = useState<string | null>(null);
 
-  // Fetch from backend on mount if available
   useEffect(() => {
+    const saved = readLocal<StudentRecord[] | null>("edusphere_admin_students", null);
+    if (saved) Promise.resolve().then(() => setStudents(saved));
     async function loadData() {
       try {
         const data = await adminApi.getStudents();
@@ -138,7 +137,6 @@ export default function AdminStudentsPage() {
           setStudents(mapped);
         }
       } catch {
-        // Fallback to initial mock state when backend is offline
       }
     }
     loadData();
@@ -187,10 +185,13 @@ export default function AdminStudentsPage() {
     try {
       await adminApi.deleteStudent(id);
     } catch {
-      // Offline fallback
     }
 
-    setStudents((prev) => prev.filter((s) => s.studentId !== id));
+    setStudents((prev) => {
+      const updated = prev.filter((s) => s.studentId !== id);
+      writeLocal("edusphere_admin_students", updated);
+      return updated;
+    });
     showNotification(`Student record for ${name} removed.`);
   };
 
@@ -203,12 +204,18 @@ export default function AdminStudentsPage() {
         studentId: Date.now(),
         ...formData,
       };
-      setStudents((prev) => [newRecord, ...prev]);
+      setStudents((prev) => {
+        const updated = [newRecord, ...prev];
+        writeLocal("edusphere_admin_students", updated);
+        return updated;
+      });
       showNotification(`Enrolled student ${formData.name} (${formData.rollNo}).`);
     } else if (modalMode === "EDIT" && activeStudentId !== null) {
-      setStudents((prev) =>
-        prev.map((s) => (s.studentId === activeStudentId ? { ...s, ...formData } : s))
-      );
+      setStudents((prev) => {
+        const updated = prev.map((s) => (s.studentId === activeStudentId ? { ...s, ...formData } : s));
+        writeLocal("edusphere_admin_students", updated);
+        return updated;
+      });
       showNotification(`Updated student ${formData.name}.`);
     }
 
@@ -228,7 +235,6 @@ export default function AdminStudentsPage() {
 
   return (
     <div className="space-y-6">
-      {/* Header Banner */}
       <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-xs flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
           <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
@@ -256,7 +262,6 @@ export default function AdminStudentsPage() {
         </div>
       )}
 
-      {/* Filter and Search Bar */}
       <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs flex flex-col lg:flex-row gap-3 items-stretch lg:items-center justify-between">
         <div className="flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-1.5 text-xs text-slate-500">
@@ -300,7 +305,6 @@ export default function AdminStudentsPage() {
         </div>
       </div>
 
-      {/* Students Table */}
       <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
@@ -381,7 +385,6 @@ export default function AdminStudentsPage() {
         )}
       </div>
 
-      {/* Add / Edit Student Modal */}
       {isModalOpen && (
         <div className="fixed inset-0 bg-slate-900/60 z-50 flex items-center justify-center p-4 backdrop-blur-xs">
           <div className="bg-white rounded-xl shadow-xl border border-slate-200 max-w-lg w-full overflow-hidden">

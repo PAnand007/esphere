@@ -10,7 +10,7 @@ import {
   XMarkIcon,
   CheckIcon,
 } from "@/components/Icons";
-import { adminApi } from "@/lib/api";
+import { adminApi, readLocal, writeLocal } from "@/lib/api";
 
 interface FacultyRecord {
   facultyId: number;
@@ -81,12 +81,10 @@ export default function AdminFacultyPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedDept, setSelectedDept] = useState("ALL");
 
-  // Modal State
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [modalMode, setModalMode] = useState<"ADD" | "EDIT">("ADD");
   const [activeFacultyId, setActiveFacultyId] = useState<number | null>(null);
 
-  // Form State
   const [formData, setFormData] = useState({
     employeeCode: "",
     name: "",
@@ -100,6 +98,8 @@ export default function AdminFacultyPage() {
   const [notification, setNotification] = useState<string | null>(null);
 
   useEffect(() => {
+    const saved = readLocal<FacultyRecord[] | null>("edusphere_admin_faculty", null);
+    if (saved) Promise.resolve().then(() => setFacultyList(saved));
     async function loadFaculty() {
       try {
         const data = await adminApi.getFaculty();
@@ -117,7 +117,6 @@ export default function AdminFacultyPage() {
           setFacultyList(mapped);
         }
       } catch {
-        // Fallback to local state
       }
     }
     loadFaculty();
@@ -164,10 +163,13 @@ export default function AdminFacultyPage() {
     try {
       await adminApi.deleteFaculty(id);
     } catch {
-      // Offline fallback
     }
 
-    setFacultyList((prev) => prev.filter((f) => f.facultyId !== id));
+    setFacultyList((prev) => {
+      const updated = prev.filter((f) => f.facultyId !== id);
+      writeLocal("edusphere_admin_faculty", updated);
+      return updated;
+    });
     showNotification(`Faculty record for ${name} removed.`);
   };
 
@@ -180,12 +182,18 @@ export default function AdminFacultyPage() {
         facultyId: Date.now(),
         ...formData,
       };
-      setFacultyList((prev) => [newRecord, ...prev]);
+      setFacultyList((prev) => {
+        const updated = [newRecord, ...prev];
+        writeLocal("edusphere_admin_faculty", updated);
+        return updated;
+      });
       showNotification(`Registered faculty member ${formData.name} (${formData.employeeCode}).`);
     } else if (modalMode === "EDIT" && activeFacultyId !== null) {
-      setFacultyList((prev) =>
-        prev.map((f) => (f.facultyId === activeFacultyId ? { ...f, ...formData } : f))
-      );
+      setFacultyList((prev) => {
+        const updated = prev.map((f) => (f.facultyId === activeFacultyId ? { ...f, ...formData } : f));
+        writeLocal("edusphere_admin_faculty", updated);
+        return updated;
+      });
       showNotification(`Updated faculty record for ${formData.name}.`);
     }
 
@@ -204,7 +212,6 @@ export default function AdminFacultyPage() {
 
   return (
     <div className="space-y-6">
-      {/* Header Banner */}
       <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-xs flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
           <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
@@ -232,7 +239,6 @@ export default function AdminFacultyPage() {
         </div>
       )}
 
-      {/* Filter and Search Bar */}
       <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
         <div className="flex items-center gap-2">
           <FunnelIcon className="w-4 h-4 text-slate-400" />
@@ -261,7 +267,6 @@ export default function AdminFacultyPage() {
         </div>
       </div>
 
-      {/* Faculty Table */}
       <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
@@ -330,7 +335,6 @@ export default function AdminFacultyPage() {
         )}
       </div>
 
-      {/* Add / Edit Faculty Modal */}
       {isModalOpen && (
         <div className="fixed inset-0 bg-slate-900/60 z-50 flex items-center justify-center p-4 backdrop-blur-xs">
           <div className="bg-white rounded-xl shadow-xl border border-slate-200 max-w-lg w-full overflow-hidden">
