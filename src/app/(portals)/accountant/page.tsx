@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
-import { PlusIcon, XMarkIcon, CheckIcon } from "@/components/Icons";
+import { PlusIcon, XMarkIcon, CheckIcon, ArrowDownTrayIcon } from "@/components/Icons";
 import { accountantApi } from "@/lib/api";
 
 interface FeeTx {
@@ -123,18 +123,34 @@ export default function AccountantDashboardPage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() =>
+              void accountantApi
+                .exportTransactionsCsv()
+                .catch((err: unknown) =>
+                  setErrorMsg(
+                    err instanceof Error ? err.message : "Could not export ledger CSV."
+                  )
+                )
+            }
+            className="text-xs font-semibold px-3 py-2 border border-[#D9D4CA] bg-[#F9F8F5] text-[#141B24] rounded-sm hover:border-[#1B365D] flex items-center gap-1 cursor-pointer"
+          >
+            <ArrowDownTrayIcon className="w-4 h-4" />
+            Export CSV
+          </button>
           <button
             type="button"
             onClick={() => setModalOpen(true)}
-            className="text-xs font-semibold px-3 py-2 bg-[#1B365D] text-white rounded hover:bg-[#142947] transition-colors flex items-center gap-1 cursor-pointer"
+            className="text-xs font-semibold px-3 py-2 bg-[#1B365D] text-white rounded-sm hover:bg-[#142947] transition-colors flex items-center gap-1 cursor-pointer"
           >
             <PlusIcon className="w-4 h-4" />
             Record Receipt
           </button>
           <Link
             href="/admin/fees"
-            className="text-xs font-semibold px-3 py-2 bg-[#1B365D] text-white rounded hover:bg-[#142947] transition-colors"
+            className="text-xs font-semibold px-3 py-2 border border-[#D9D4CA] bg-white text-[#1B365D] rounded-sm hover:border-[#1B365D]"
           >
             Manage Fee Demands
           </Link>

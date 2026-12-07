@@ -61,9 +61,13 @@ export function Sidebar({ role, user, isOpenMobile, onCloseMobile }: SidebarProp
             </button>
           </div>
 
-          <div className="px-4 py-3 border-b border-[#D5CFC3] bg-[#F4F1EA]">
+          <Link
+            href={`/${role}/profile`}
+            onClick={onCloseMobile}
+            className="block px-4 py-3 border-b border-[#D5CFC3] bg-[#F4F1EA] hover:bg-white"
+          >
             <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded bg-[#1B365D] flex items-center justify-center text-white shrink-0 font-bold text-xs">
+              <div className="w-8 h-8 rounded-sm bg-[#1B365D] flex items-center justify-center text-white shrink-0 font-bold text-xs">
                 {user.initials}
               </div>
               <div className="min-w-0 flex-1">
@@ -74,8 +78,11 @@ export function Sidebar({ role, user, isOpenMobile, onCloseMobile }: SidebarProp
                   {user.identifier}
                 </div>
               </div>
+              <span className="text-[11px] font-semibold text-[#1B365D] shrink-0">
+                Profile
+              </span>
             </div>
-          </div>
+          </Link>
         </div>
 
         <nav className="flex-1 overflow-y-auto px-2.5 py-2 space-y-0.5">
@@ -127,7 +134,7 @@ export function Sidebar({ role, user, isOpenMobile, onCloseMobile }: SidebarProp
             <ArrowRightOnRectangleIcon className="w-4 h-4" />
             <span>Sign Out</span>
           </Link>
-          <div className="text-[11px] text-slate-600 px-3">Session: Autumn 2026–27</div>
+          <div className="text-[11px] text-slate-600 px-3">Academic Session 2026–27</div>
         </div>
       </aside>
     </>

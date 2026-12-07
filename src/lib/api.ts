@@ -186,6 +186,46 @@ export const authApi = {
     }),
 };
 
+export type LeaveType = "MEDICAL" | "DUTY" | "PERSONAL" | "ACADEMIC";
+export type LeaveStatus = "PENDING" | "APPROVED" | "REJECTED";
+
+export interface LeaveRecord {
+  leaveId: number;
+  applicantUserId: number;
+  applicantName: string;
+  applicantRole: string;
+  department: string;
+  leaveType: LeaveType;
+  fromDate: string;
+  toDate: string;
+  reason: string;
+  status: LeaveStatus;
+  reviewerComment?: string | null;
+  createdAt: string;
+}
+
+export interface AdminUserRecord {
+  userId: number;
+  name: string;
+  email: string;
+  role: string;
+  createdAt: string;
+  active: boolean;
+  emailVerified?: boolean;
+}
+
+export interface BookLoanRecord {
+  loanId: number;
+  isbn: string;
+  bookTitle: string;
+  borrower: string;
+  issuedAt: string;
+  dueDate: string;
+  returnedAt?: string | null;
+  fineAmount: number;
+  status: "ACTIVE" | "RETURNED" | "OVERDUE";
+}
+
 export const notificationApi = {
   getAll: () =>
     request<{
@@ -212,10 +252,21 @@ export const studentApi = {
 
   getProfile: () => request<any>("/api/student/profile"),
 
-  updateProfile: (data: { phone?: string; address?: string }) =>
+  updateProfile: (data: {
+    phoneNo?: string;
+    phone?: string;
+    address?: string;
+    dateOfBirth?: string;
+    photoUrl?: string;
+  }) =>
     request<any>("/api/student/profile", {
       method: "PUT",
-      body: JSON.stringify(data),
+      body: JSON.stringify({
+        phoneNo: data.phoneNo ?? data.phone,
+        address: data.address,
+        dateOfBirth: data.dateOfBirth,
+        photoUrl: data.photoUrl,
+      }),
     }),
 
   getBacklogs: () => request<any[]>("/api/student/backlogs"),
@@ -501,6 +552,21 @@ export const adminApi = {
   clearCache: () => request<any>("/api/admin/cache/clear", { method: "POST" }),
   getSecuritySummary: () => request<any>("/api/admin/security"),
   getSystemStatus: () => request<any>("/api/admin/system"),
+  getUsers: () => request<AdminUserRecord[]>("/api/admin/users"),
+  updateUserStatus: (id: number, active: boolean) =>
+    request<AdminUserRecord>(`/api/admin/users/${id}/status`, {
+      method: "PUT",
+      body: JSON.stringify({ active }),
+    }),
+  resetUserPassword: (id: number, newPassword?: string) =>
+    request<AdminUserRecord>(`/api/admin/users/${id}/reset-password`, {
+      method: "POST",
+      body: JSON.stringify(newPassword ? { newPassword } : {}),
+    }),
+  exportStudentsCsv: () =>
+    downloadAuthorizedFile("/api/admin/export/students.csv", "students.csv"),
+  exportFeesCsv: () =>
+    downloadAuthorizedFile("/api/admin/export/fees.csv", "fees.csv"),
 };
 
 export const hodApi = {
@@ -522,10 +588,37 @@ export const hodApi = {
       }>;
     }>("/api/hod/dashboard"),
 
+  createApproval: (data: {
+    course: string;
+    submissionType: string;
+    faculty?: string;
+    department?: string;
+  }) =>
+    request<any>("/api/hod/approvals", {
+      method: "POST",
+      body: JSON.stringify({
+        faculty: data.faculty,
+        department: data.department,
+        course: data.course,
+        type: data.submissionType,
+      }),
+    }),
+
   updateApproval: (id: number, status: "PENDING" | "APPROVED" | "REVISION") =>
     request<any>(`/api/hod/approvals/${id}`, {
       method: "PUT",
       body: JSON.stringify({ status }),
+    }),
+
+  getLeaves: () => request<LeaveRecord[]>("/api/hod/leaves"),
+
+  updateLeave: (
+    id: number,
+    data: { status: LeaveStatus; reviewerComment?: string }
+  ) =>
+    request<LeaveRecord>(`/api/hod/leaves/${id}`, {
+      method: "PUT",
+      body: JSON.stringify(data),
     }),
 };
 
@@ -558,6 +651,12 @@ export const accountantApi = {
     request<any>(`/api/accountant/transactions/${encodeURIComponent(receipt)}/clear`, {
       method: "PUT",
     }),
+
+  exportTransactionsCsv: () =>
+    downloadAuthorizedFile(
+      "/api/accountant/export/transactions.csv",
+      "transactions.csv"
+    ),
 };
 
 export const libraryApi = {
@@ -565,6 +664,7 @@ export const libraryApi = {
     request<{
       totalCopies: number;
       checkedOut: number;
+      activeLoans?: number;
       titleCount: number;
       books: Array<{
         isbn: string;
@@ -590,15 +690,27 @@ export const libraryApi = {
 
   issueBook: (
     isbn: string,
-    borrower?: { borrowerName?: string; borrowerRollNo?: string; dueDate?: string }
+    borrower?: { borrower?: string; borrowerName?: string; dueDate?: string }
   ) =>
     request<any>(`/api/library/books/${encodeURIComponent(isbn)}/issue`, {
       method: "POST",
-      ...(borrower ? { body: JSON.stringify(borrower) } : {}),
+      ...(borrower
+        ? {
+            body: JSON.stringify({
+              borrower: borrower.borrower ?? borrower.borrowerName,
+              dueDate: borrower.dueDate,
+            }),
+          }
+        : {}),
     }),
 
   returnBook: (isbn: string) =>
     request<any>(`/api/library/books/${encodeURIComponent(isbn)}/return`, { method: "POST" }),
+
+  getLoans: () => request<BookLoanRecord[]>("/api/library/loans"),
+
+  returnLoan: (loanId: number) =>
+    request<BookLoanRecord>(`/api/library/loans/${loanId}/return`, { method: "PUT" }),
 };
 
 export const examApi = {
@@ -632,9 +744,14 @@ export const feeApi = {
 };
 
 export const leaveApi = {
-  list: () => request<any[]>("/api/leaves"),
-  apply: (data: { leaveType: string; fromDate: string; toDate: string; reason: string }) =>
-    request<any>("/api/leaves", {
+  list: () => request<LeaveRecord[]>("/api/leaves"),
+  apply: (data: {
+    leaveType: LeaveType;
+    fromDate: string;
+    toDate: string;
+    reason: string;
+  }) =>
+    request<LeaveRecord>("/api/leaves", {
       method: "POST",
       body: JSON.stringify(data),
     }),

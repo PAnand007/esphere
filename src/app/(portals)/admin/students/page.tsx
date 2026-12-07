@@ -9,6 +9,7 @@ import {
   FunnelIcon,
   XMarkIcon,
   CheckIcon,
+  ArrowDownTrayIcon,
 } from "@/components/Icons";
 import { adminApi } from "@/lib/api";
 
@@ -202,14 +203,32 @@ export default function AdminStudentsPage() {
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={handleOpenAdd}
-          className="text-xs font-bold px-4 py-2.5 bg-[#1B365D] text-white rounded hover:bg-[#142947] transition-colors flex items-center gap-1.5 cursor-pointer"
-        >
-          <PlusIcon className="w-4 h-4" />
-          Enroll New Student
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() =>
+              void adminApi
+                .exportStudentsCsv()
+                .catch((err: unknown) =>
+                  showNotification(
+                    err instanceof Error ? err.message : "Could not export students CSV."
+                  )
+                )
+            }
+            className="text-xs font-semibold px-3.5 py-2.5 border border-[#D9D4CA] bg-[#F9F8F5] text-[#141B24] rounded-sm hover:border-[#1B365D] flex items-center gap-1.5 cursor-pointer"
+          >
+            <ArrowDownTrayIcon className="w-4 h-4" />
+            Export CSV
+          </button>
+          <button
+            type="button"
+            onClick={handleOpenAdd}
+            className="text-xs font-bold px-4 py-2.5 bg-[#1B365D] text-white rounded-sm hover:bg-[#142947] transition-colors flex items-center gap-1.5 cursor-pointer"
+          >
+            <PlusIcon className="w-4 h-4" />
+            Enroll New Student
+          </button>
+        </div>
       </div>
 
       {notification && (

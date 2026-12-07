@@ -63,11 +63,19 @@ export function StudentWelcomeBanner() {
           </p>
         </div>
 
-        <div className="erp-panel-muted px-3.5 py-2 text-xs text-slate-600">
-          Roll Number:{" "}
-          <span className="font-mono text-[#141B24] font-bold">
-            {info ? info.rollNo : "—"}
-          </span>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="erp-panel-muted px-3.5 py-2 text-xs text-slate-600">
+            Roll Number:{" "}
+            <span className="font-mono text-[#141B24] font-bold">
+              {info ? info.rollNo : "—"}
+            </span>
+          </div>
+          <Link
+            href="/student/profile"
+            className="text-xs font-semibold px-3 py-2 border border-[#D9D4CA] bg-white text-[#1B365D] rounded-sm hover:border-[#1B365D]"
+          >
+            Profile &amp; Leaves
+          </Link>
         </div>
       </div>
 

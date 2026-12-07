@@ -156,27 +156,34 @@ export default function AdminDashboardPage() {
       <div className="bg-white p-6 rounded border border-[#D9D4CA] flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
           <h1 className="text-xl sm:text-2xl font-bold text-[#141B24] tracking-tight">
-            Administration Overview
+            Administration Desk
           </h1>
           <p className="text-xs sm:text-sm text-slate-600 mt-1">
             ABC Institute of Technology &bull; {selectedTerm}
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Link
             href="/admin/notices"
-            className="text-xs font-semibold px-3 py-2 bg-[#1B365D] text-white rounded hover:bg-[#142947] transition-colors flex items-center gap-1.5"
+            className="text-xs font-semibold px-3 py-2 bg-[#1B365D] text-white rounded-sm hover:bg-[#142947] transition-colors flex items-center gap-1.5"
           >
             <BellIcon className="w-4 h-4" />
             Broadcast Notice
           </Link>
           <Link
             href="/admin/students"
-            className="text-xs font-semibold px-3 py-2 bg-[#1B365D] text-white rounded hover:bg-[#142947] transition-colors flex items-center gap-1.5"
+            className="text-xs font-semibold px-3 py-2 bg-[#1B365D] text-white rounded-sm hover:bg-[#142947] transition-colors flex items-center gap-1.5"
           >
             <UserIcon className="w-4 h-4" />
             Manage Students
+          </Link>
+          <Link
+            href="/admin/users"
+            className="text-xs font-semibold px-3 py-2 border border-[#D9D4CA] bg-[#F9F8F5] text-[#141B24] rounded-sm hover:border-[#1B365D] flex items-center gap-1.5"
+          >
+            <ShieldCheckIcon className="w-4 h-4" />
+            User Accounts
           </Link>
         </div>
       </div>
@@ -264,8 +271,8 @@ export default function AdminDashboardPage() {
               <ClockIcon className="w-4 h-4 text-slate-500" />
               Live Audit Log
             </h2>
-            <span className="text-[10px] font-mono text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-sm font-bold">
-              SYS ONLINE
+            <span className="text-[11px] font-mono text-slate-600">
+              {dashboardData ? `${dashboardData.auditEvents.length} entries` : "Loading"}
             </span>
           </div>
 
