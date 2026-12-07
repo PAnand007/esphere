@@ -9,7 +9,7 @@ import {
   XMarkIcon,
   CheckIcon,
 } from "@/components/Icons";
-import { adminApi, readLocal, writeLocal } from "@/lib/api";
+import { adminApi } from "@/lib/api";
 
 interface CourseItem {
   courseId: number;
@@ -27,25 +27,10 @@ interface SubjectItem {
   courseId: number;
 }
 
-const INITIAL_COURSES: CourseItem[] = [
-  { courseId: 1, courseName: "Bachelor of Technology (B.Tech)", branch: "Computer Science & Engineering", durationYears: "4 Years" },
-  { courseId: 2, courseName: "Bachelor of Technology (B.Tech)", branch: "Electronics & Communication", durationYears: "4 Years" },
-  { courseId: 3, courseName: "Bachelor of Technology (B.Tech)", branch: "Information Technology", durationYears: "4 Years" },
-  { courseId: 4, courseName: "Master of Technology (M.Tech)", branch: "Artificial Intelligence & Data Science", durationYears: "2 Years" },
-];
-
-const INITIAL_SUBJECTS: SubjectItem[] = [
-  { subjectId: 1, subjectCode: "CS301", subjectName: "Design & Analysis of Algorithms", semester: 5, courseName: "Computer Science & Engineering", courseId: 1 },
-  { subjectId: 2, subjectCode: "CS302", subjectName: "Operating Systems & Kernel Architecture", semester: 5, courseName: "Computer Science & Engineering", courseId: 1 },
-  { subjectId: 3, subjectCode: "CS303P", subjectName: "Database Management Systems Lab", semester: 5, courseName: "Computer Science & Engineering", courseId: 1 },
-  { subjectId: 4, subjectCode: "EC304", subjectName: "VLSI Design & Digital Signal Processing", semester: 5, courseName: "Electronics & Communication", courseId: 2 },
-  { subjectId: 5, subjectCode: "IT402", subjectName: "Cloud Computing & DevOps Orchestration", semester: 7, courseName: "Information Technology", courseId: 3 },
-];
-
 export default function AdminAcademicsPage() {
   const [activeTab, setActiveTab] = useState<"COURSES" | "SUBJECTS">("COURSES");
-  const [courses, setCourses] = useState<CourseItem[]>(INITIAL_COURSES);
-  const [subjects, setSubjects] = useState<SubjectItem[]>(INITIAL_SUBJECTS);
+  const [courses, setCourses] = useState<CourseItem[]>([]);
+  const [subjects, setSubjects] = useState<SubjectItem[]>([]);
 
   const [isCourseModalOpen, setIsCourseModalOpen] = useState(false);
   const [isSubjectModalOpen, setIsSubjectModalOpen] = useState(false);
@@ -65,19 +50,16 @@ export default function AdminAcademicsPage() {
 
   const [notification, setNotification] = useState<string | null>(null);
 
+  const showNotification = (msg: string) => {
+    setNotification(msg);
+    setTimeout(() => setNotification(null), 3500);
+  };
+
   useEffect(() => {
-    const savedCourses = readLocal<CourseItem[] | null>("edusphere_admin_courses", null);
-    const savedSubjects = readLocal<SubjectItem[] | null>("edusphere_admin_subjects", null);
-    if (savedCourses || savedSubjects) {
-      Promise.resolve().then(() => {
-        if (savedCourses) setCourses(savedCourses);
-        if (savedSubjects) setSubjects(savedSubjects);
-      });
-    }
     async function loadData() {
       try {
         const [cData, sData] = await Promise.all([adminApi.getCourses(), adminApi.getSubjects()]);
-        if (cData && Array.isArray(cData) && cData.length > 0) {
+        if (Array.isArray(cData)) {
           setCourses(
             cData.map((c: any) => ({
               courseId: c.courseId,
@@ -86,112 +68,113 @@ export default function AdminAcademicsPage() {
               durationYears: c.durationYears || "4 Years",
             }))
           );
+          if (cData.length > 0) {
+            setSubjectForm((prev) => ({ ...prev, courseId: prev.courseId || cData[0].courseId }));
+          }
         }
-        if (sData && Array.isArray(sData) && sData.length > 0) {
+        if (Array.isArray(sData)) {
           setSubjects(
             sData.map((s: any) => ({
               subjectId: s.subjectId,
               subjectCode: s.subjectCode,
               subjectName: s.subjectName,
               semester: s.semester || 1,
-              courseName: s.course?.courseName || "General Engineering",
-              courseId: s.course?.courseId || 1,
+              courseName: s.course?.branch || s.course?.courseName || "Unassigned",
+              courseId: s.course?.courseId || 0,
             }))
           );
         }
-      } catch {
+      } catch (err: unknown) {
+        showNotification(err instanceof Error ? err.message : "Failed to load curriculum.");
       }
     }
     loadData();
   }, []);
 
-  const showNotification = (msg: string) => {
-    setNotification(msg);
-    setTimeout(() => setNotification(null), 3500);
-  };
-
-  const handleCreateCourse = (e: React.FormEvent) => {
+  const handleCreateCourse = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!courseForm.branch.trim()) return;
 
-    const newCourse: CourseItem = {
-      courseId: Date.now(),
-      courseName: courseForm.courseName,
-      branch: courseForm.branch,
-      durationYears: courseForm.durationYears,
-    };
-
-    setCourses((prev) => {
-      const updated = [...prev, newCourse];
-      writeLocal("edusphere_admin_courses", updated);
-      return updated;
-    });
-    setIsCourseModalOpen(false);
-    showNotification(`New degree program added: ${courseForm.courseName} (${courseForm.branch})`);
-    setCourseForm({ courseName: "Bachelor of Technology (B.Tech)", branch: "", durationYears: "4 Years" });
+    try {
+      const created = await adminApi.createCourse({
+        courseName: courseForm.courseName,
+        branch: courseForm.branch,
+        durationYears: courseForm.durationYears,
+      });
+      const newCourse: CourseItem = {
+        courseId: created.courseId,
+        courseName: created.courseName,
+        branch: created.branch || courseForm.branch,
+        durationYears: created.durationYears || courseForm.durationYears,
+      };
+      setCourses((prev) => [...prev, newCourse]);
+      setIsCourseModalOpen(false);
+      showNotification(`New degree program added: ${newCourse.courseName} (${newCourse.branch})`);
+      setCourseForm({ courseName: "Bachelor of Technology (B.Tech)", branch: "", durationYears: "4 Years" });
+    } catch (err: unknown) {
+      showNotification(err instanceof Error ? err.message : "Failed to create course.");
+    }
   };
 
   const handleDeleteCourse = async (id: number, name: string) => {
     if (!window.confirm(`Delete program "${name}"?`)) return;
     try {
       await adminApi.deleteCourse(id);
-    } catch {
+      setCourses((prev) => prev.filter((c) => c.courseId !== id));
+      showNotification(`Degree program removed.`);
+    } catch (err: unknown) {
+      showNotification(err instanceof Error ? err.message : "Failed to remove course.");
     }
-    setCourses((prev) => {
-      const updated = prev.filter((c) => c.courseId !== id);
-      writeLocal("edusphere_admin_courses", updated);
-      return updated;
-    });
-    showNotification(`Degree program removed.`);
   };
 
-  const handleCreateSubject = (e: React.FormEvent) => {
+  const handleCreateSubject = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!subjectForm.subjectCode.trim() || !subjectForm.subjectName.trim()) return;
 
-    const matchedCourse = courses.find((c) => c.courseId === Number(subjectForm.courseId));
-    const newSubject: SubjectItem = {
-      subjectId: Date.now(),
-      subjectCode: subjectForm.subjectCode.toUpperCase(),
-      subjectName: subjectForm.subjectName,
-      semester: Number(subjectForm.semester),
-      courseId: Number(subjectForm.courseId),
-      courseName: matchedCourse ? matchedCourse.branch : "Computer Science",
-    };
-
-    setSubjects((prev) => {
-      const updated = [...prev, newSubject];
-      writeLocal("edusphere_admin_subjects", updated);
-      return updated;
-    });
-    setIsSubjectModalOpen(false);
-    showNotification(`Added subject ${newSubject.subjectCode} to curriculum.`);
-    setSubjectForm({ subjectCode: "", subjectName: "", semester: 5, courseId: courses[0]?.courseId || 1 });
+    try {
+      const created = await adminApi.createSubject({
+        subjectCode: subjectForm.subjectCode.toUpperCase(),
+        subjectName: subjectForm.subjectName,
+        semester: Number(subjectForm.semester),
+        courseId: Number(subjectForm.courseId),
+      });
+      const newSubject: SubjectItem = {
+        subjectId: created.subjectId,
+        subjectCode: created.subjectCode,
+        subjectName: created.subjectName,
+        semester: created.semester || Number(subjectForm.semester),
+        courseId: created.course?.courseId || Number(subjectForm.courseId),
+        courseName: created.course?.branch || created.course?.courseName || "Unassigned",
+      };
+      setSubjects((prev) => [...prev, newSubject]);
+      setIsSubjectModalOpen(false);
+      showNotification(`Added subject ${newSubject.subjectCode} to curriculum.`);
+      setSubjectForm({ subjectCode: "", subjectName: "", semester: 5, courseId: courses[0]?.courseId || 1 });
+    } catch (err: unknown) {
+      showNotification(err instanceof Error ? err.message : "Failed to create subject.");
+    }
   };
 
   const handleDeleteSubject = async (id: number, code: string) => {
     if (!window.confirm(`Delete subject ${code} from curriculum?`)) return;
     try {
       await adminApi.deleteSubject(id);
-    } catch {
+      setSubjects((prev) => prev.filter((s) => s.subjectId !== id));
+      showNotification(`Subject ${code} removed.`);
+    } catch (err: unknown) {
+      showNotification(err instanceof Error ? err.message : "Failed to remove subject.");
     }
-    setSubjects((prev) => {
-      const updated = prev.filter((s) => s.subjectId !== id);
-      writeLocal("edusphere_admin_subjects", updated);
-      return updated;
-    });
-    showNotification(`Subject ${code} removed.`);
   };
 
   return (
     <div className="space-y-6">
-      <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-xs flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+      <div className="bg-white p-6 rounded border border-[#D9D4CA] flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
+          <h1 className="text-xl sm:text-2xl font-bold text-[#141B24] tracking-tight">
             Academics &amp; Curriculum Control
           </h1>
-          <p className="text-xs sm:text-sm text-slate-500 mt-1">
-            Endpoints: <code className="bg-slate-100 text-blue-700 px-1 py-0.5 rounded font-mono text-xs">/api/admin/courses</code> &amp; <code className="bg-slate-100 text-blue-700 px-1 py-0.5 rounded font-mono text-xs">/api/admin/subjects</code>
+          <p className="text-xs sm:text-sm text-slate-600 mt-1">
+            Degree programs, branches, and semester subject directory
           </p>
         </div>
 
@@ -200,7 +183,7 @@ export default function AdminAcademicsPage() {
             <button
               type="button"
               onClick={() => setIsCourseModalOpen(true)}
-              className="text-xs font-bold px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors flex items-center gap-1.5 shadow-xs cursor-pointer"
+              className="text-xs font-bold px-4 py-2 bg-[#1B365D] text-white rounded hover:bg-[#142947] transition-colors flex items-center gap-1.5 cursor-pointer"
             >
               <PlusIcon className="w-4 h-4" />
               Add Degree Course
@@ -209,7 +192,7 @@ export default function AdminAcademicsPage() {
             <button
               type="button"
               onClick={() => setIsSubjectModalOpen(true)}
-              className="text-xs font-bold px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors flex items-center gap-1.5 shadow-xs cursor-pointer"
+              className="text-xs font-bold px-4 py-2 bg-[#1B365D] text-white rounded hover:bg-[#142947] transition-colors flex items-center gap-1.5 cursor-pointer"
             >
               <PlusIcon className="w-4 h-4" />
               Add Syllabus Subject
@@ -219,19 +202,19 @@ export default function AdminAcademicsPage() {
       </div>
 
       {notification && (
-        <div className="p-4 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl text-xs font-semibold flex items-center gap-2">
+        <div className="p-4 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded text-xs font-semibold flex items-center gap-2">
           <CheckIcon className="w-4 h-4 text-emerald-600" />
           {notification}
         </div>
       )}
 
-      <div className="flex border-b border-slate-200 gap-4">
+      <div className="flex border-b border-[#D9D4CA] gap-4">
         <button
           type="button"
           onClick={() => setActiveTab("COURSES")}
           className={`pb-3 text-xs font-bold transition-colors border-b-2 flex items-center gap-2 cursor-pointer ${
             activeTab === "COURSES"
-              ? "border-blue-600 text-blue-600"
+              ? "border-[#1B365D] text-[#1B365D]"
               : "border-transparent text-slate-500 hover:text-slate-800"
           }`}
         >
@@ -244,7 +227,7 @@ export default function AdminAcademicsPage() {
           onClick={() => setActiveTab("SUBJECTS")}
           className={`pb-3 text-xs font-bold transition-colors border-b-2 flex items-center gap-2 cursor-pointer ${
             activeTab === "SUBJECTS"
-              ? "border-blue-600 text-blue-600"
+              ? "border-[#1B365D] text-[#1B365D]"
               : "border-transparent text-slate-500 hover:text-slate-800"
           }`}
         >
@@ -254,10 +237,10 @@ export default function AdminAcademicsPage() {
       </div>
 
       {activeTab === "COURSES" && (
-        <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
+        <div className="bg-white rounded border border-[#D9D4CA] overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50 text-slate-600 border-b border-slate-200 font-bold uppercase text-[10px] tracking-wider">
+              <thead className="bg-[#F9F8F5] text-slate-600 border-b border-[#D9D4CA] font-bold uppercase text-[10px] tracking-wider">
                 <tr>
                   <th className="px-4 py-3">ID</th>
                   <th className="px-4 py-3">Degree Program</th>
@@ -268,11 +251,11 @@ export default function AdminAcademicsPage() {
               </thead>
               <tbody className="divide-y divide-slate-100 font-medium">
                 {courses.map((crs) => (
-                  <tr key={crs.courseId} className="hover:bg-slate-50/80 transition-colors">
+                  <tr key={crs.courseId} className="hover:bg-[#F9F8F5]/80 transition-colors">
                     <td className="px-4 py-3 font-mono font-bold text-slate-500">
                       #{crs.courseId}
                     </td>
-                    <td className="px-4 py-3 font-bold text-slate-900">
+                    <td className="px-4 py-3 font-bold text-[#141B24]">
                       {crs.courseName}
                     </td>
                     <td className="px-4 py-3 text-slate-700">
@@ -300,10 +283,10 @@ export default function AdminAcademicsPage() {
       )}
 
       {activeTab === "SUBJECTS" && (
-        <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
+        <div className="bg-white rounded border border-[#D9D4CA] overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50 text-slate-600 border-b border-slate-200 font-bold uppercase text-[10px] tracking-wider">
+              <thead className="bg-[#F9F8F5] text-slate-600 border-b border-[#D9D4CA] font-bold uppercase text-[10px] tracking-wider">
                 <tr>
                   <th className="px-4 py-3">Subject Code</th>
                   <th className="px-4 py-3">Subject Title</th>
@@ -314,11 +297,11 @@ export default function AdminAcademicsPage() {
               </thead>
               <tbody className="divide-y divide-slate-100 font-medium">
                 {subjects.map((sub) => (
-                  <tr key={sub.subjectId} className="hover:bg-slate-50/80 transition-colors">
-                    <td className="px-4 py-3 font-mono font-bold text-blue-700">
+                  <tr key={sub.subjectId} className="hover:bg-[#F9F8F5]/80 transition-colors">
+                    <td className="px-4 py-3 font-mono font-bold text-[#1B365D]">
                       {sub.subjectCode}
                     </td>
-                    <td className="px-4 py-3 font-bold text-slate-900">
+                    <td className="px-4 py-3 font-bold text-[#141B24]">
                       {sub.subjectName}
                     </td>
                     <td className="px-4 py-3 text-slate-600">
@@ -346,10 +329,10 @@ export default function AdminAcademicsPage() {
       )}
 
       {isCourseModalOpen && (
-        <div className="fixed inset-0 bg-slate-900/60 z-50 flex items-center justify-center p-4 backdrop-blur-xs">
-          <div className="bg-white rounded-xl shadow-xl border border-slate-200 max-w-md w-full overflow-hidden">
-            <div className="p-4 sm:p-5 border-b border-slate-200 flex items-center justify-between bg-slate-50">
-              <h2 className="text-base font-bold text-slate-900">Add Degree Program</h2>
+        <div className="fixed inset-0 bg-[#141B24]/45 z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded border border-[#D9D4CA] max-w-md w-full overflow-hidden">
+            <div className="p-4 sm:p-5 border-b border-[#D9D4CA] flex items-center justify-between bg-[#F9F8F5]">
+              <h2 className="text-base font-bold text-[#141B24]">Add Degree Program</h2>
               <button
                 type="button"
                 onClick={() => setIsCourseModalOpen(false)}
@@ -365,7 +348,7 @@ export default function AdminAcademicsPage() {
                 <select
                   value={courseForm.courseName}
                   onChange={(e) => setCourseForm({ ...courseForm, courseName: e.target.value })}
-                  className="w-full text-xs bg-white border border-slate-300 rounded-lg px-3 py-2 text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-blue-600"
+                  className="w-full text-xs bg-white border border-slate-300 rounded px-3 py-2 text-[#141B24] focus:outline-hidden focus:ring-2 focus:ring-[#1B365D]"
                 >
                   <option value="Bachelor of Technology (B.Tech)">Bachelor of Technology (B.Tech)</option>
                   <option value="Master of Technology (M.Tech)">Master of Technology (M.Tech)</option>
@@ -381,7 +364,7 @@ export default function AdminAcademicsPage() {
                   placeholder="e.g. Electrical & Electronics Engineering"
                   value={courseForm.branch}
                   onChange={(e) => setCourseForm({ ...courseForm, branch: e.target.value })}
-                  className="w-full text-xs bg-white border border-slate-300 rounded-lg px-3 py-2 text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-blue-600"
+                  className="w-full text-xs bg-white border border-slate-300 rounded px-3 py-2 text-[#141B24] focus:outline-hidden focus:ring-2 focus:ring-[#1B365D]"
                 />
               </div>
 
@@ -390,7 +373,7 @@ export default function AdminAcademicsPage() {
                 <select
                   value={courseForm.durationYears}
                   onChange={(e) => setCourseForm({ ...courseForm, durationYears: e.target.value })}
-                  className="w-full text-xs bg-white border border-slate-300 rounded-lg px-3 py-2 text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-blue-600"
+                  className="w-full text-xs bg-white border border-slate-300 rounded px-3 py-2 text-[#141B24] focus:outline-hidden focus:ring-2 focus:ring-[#1B365D]"
                 >
                   <option value="4 Years">4 Years (8 Semesters)</option>
                   <option value="2 Years">2 Years (4 Semesters)</option>
@@ -398,17 +381,17 @@ export default function AdminAcademicsPage() {
                 </select>
               </div>
 
-              <div className="pt-3 border-t border-slate-200 flex justify-end gap-2">
+              <div className="pt-3 border-t border-[#D9D4CA] flex justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setIsCourseModalOpen(false)}
-                  className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-lg cursor-pointer"
+                  className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 text-xs font-bold bg-blue-600 text-white rounded-lg hover:bg-blue-700 shadow-xs cursor-pointer"
+                  className="px-4 py-2 text-xs font-bold bg-[#1B365D] text-white rounded hover:bg-[#142947] cursor-pointer"
                 >
                   Create Program
                 </button>
@@ -419,10 +402,10 @@ export default function AdminAcademicsPage() {
       )}
 
       {isSubjectModalOpen && (
-        <div className="fixed inset-0 bg-slate-900/60 z-50 flex items-center justify-center p-4 backdrop-blur-xs">
-          <div className="bg-white rounded-xl shadow-xl border border-slate-200 max-w-md w-full overflow-hidden">
-            <div className="p-4 sm:p-5 border-b border-slate-200 flex items-center justify-between bg-slate-50">
-              <h2 className="text-base font-bold text-slate-900">Add Syllabus Subject</h2>
+        <div className="fixed inset-0 bg-[#141B24]/45 z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded border border-[#D9D4CA] max-w-md w-full overflow-hidden">
+            <div className="p-4 sm:p-5 border-b border-[#D9D4CA] flex items-center justify-between bg-[#F9F8F5]">
+              <h2 className="text-base font-bold text-[#141B24]">Add Syllabus Subject</h2>
               <button
                 type="button"
                 onClick={() => setIsSubjectModalOpen(false)}
@@ -442,7 +425,7 @@ export default function AdminAcademicsPage() {
                     placeholder="e.g. CS405"
                     value={subjectForm.subjectCode}
                     onChange={(e) => setSubjectForm({ ...subjectForm, subjectCode: e.target.value })}
-                    className="w-full text-xs font-mono font-bold uppercase bg-white border border-slate-300 rounded-lg px-3 py-2 text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-blue-600"
+                    className="w-full text-xs font-mono font-bold uppercase bg-white border border-slate-300 rounded px-3 py-2 text-[#141B24] focus:outline-hidden focus:ring-2 focus:ring-[#1B365D]"
                   />
                 </div>
                 <div>
@@ -450,7 +433,7 @@ export default function AdminAcademicsPage() {
                   <select
                     value={subjectForm.semester}
                     onChange={(e) => setSubjectForm({ ...subjectForm, semester: Number(e.target.value) })}
-                    className="w-full text-xs bg-white border border-slate-300 rounded-lg px-3 py-2 text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-blue-600"
+                    className="w-full text-xs bg-white border border-slate-300 rounded px-3 py-2 text-[#141B24] focus:outline-hidden focus:ring-2 focus:ring-[#1B365D]"
                   >
                     {[1, 2, 3, 4, 5, 6, 7, 8].map((sem) => (
                       <option key={sem} value={sem}>
@@ -469,7 +452,7 @@ export default function AdminAcademicsPage() {
                   placeholder="e.g. Compiler Design & LLVM Architecture"
                   value={subjectForm.subjectName}
                   onChange={(e) => setSubjectForm({ ...subjectForm, subjectName: e.target.value })}
-                  className="w-full text-xs bg-white border border-slate-300 rounded-lg px-3 py-2 text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-blue-600"
+                  className="w-full text-xs bg-white border border-slate-300 rounded px-3 py-2 text-[#141B24] focus:outline-hidden focus:ring-2 focus:ring-[#1B365D]"
                 />
               </div>
 
@@ -478,7 +461,7 @@ export default function AdminAcademicsPage() {
                 <select
                   value={subjectForm.courseId}
                   onChange={(e) => setSubjectForm({ ...subjectForm, courseId: Number(e.target.value) })}
-                  className="w-full text-xs bg-white border border-slate-300 rounded-lg px-3 py-2 text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-blue-600"
+                  className="w-full text-xs bg-white border border-slate-300 rounded px-3 py-2 text-[#141B24] focus:outline-hidden focus:ring-2 focus:ring-[#1B365D]"
                 >
                   {courses.map((crs) => (
                     <option key={crs.courseId} value={crs.courseId}>
@@ -488,17 +471,17 @@ export default function AdminAcademicsPage() {
                 </select>
               </div>
 
-              <div className="pt-3 border-t border-slate-200 flex justify-end gap-2">
+              <div className="pt-3 border-t border-[#D9D4CA] flex justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setIsSubjectModalOpen(false)}
-                  className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-lg cursor-pointer"
+                  className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 text-xs font-bold bg-blue-600 text-white rounded-lg hover:bg-blue-700 shadow-xs cursor-pointer"
+                  className="px-4 py-2 text-xs font-bold bg-[#1B365D] text-white rounded hover:bg-[#142947] cursor-pointer"
                 >
                   Save Subject
                 </button>

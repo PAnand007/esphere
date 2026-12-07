@@ -10,15 +10,3 @@ export interface UserProfile {
   email: string;
   initials: string;
 }
-
-export const MOCK_STUDENT_USER: UserProfile = {
-  id: "std-001",
-  name: "Rahul Sharma",
-  role: "student",
-  identifier: "21CS1005",
-  department: "Computer Science & Engineering",
-  year: "3rd Year (Semester 5)",
-  email: "rahul.sharma@abctech.edu",
-  initials: "RS",
-};
-

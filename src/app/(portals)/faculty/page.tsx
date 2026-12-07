@@ -1,47 +1,75 @@
-import { Metadata } from "next";
+"use client";
 
-export const metadata: Metadata = {
-  title: "Faculty Dashboard | College ERP Portal",
-  description: "Faculty lecture schedules, attendance marking, and internal grading.",
-};
+import React, { useState, useEffect } from "react";
+import { facultyApi } from "@/lib/api";
 
 export default function FacultyDashboardPage() {
+  const [info, setInfo] = useState<{
+    name: string;
+    department: string;
+    employeeCode: string;
+    assignedCourses: string;
+    courseCodes: string;
+    todayLectures: string;
+    pendingAttendance: string;
+  } | null>(null);
+
+  useEffect(() => {
+    facultyApi
+      .getDashboard()
+      .then((d) => {
+        if (d) {
+          setInfo({
+            name: d.name,
+            department: d.department,
+            employeeCode: d.employeeCode,
+            assignedCourses: `${String(d.assignedCourses ?? 0).padStart(2, "0")} Courses`,
+            courseCodes: d.courseCodes || "—",
+            todayLectures: `${String(d.todayLectures ?? 0).padStart(2, "0")} Classes`,
+            pendingAttendance: `${String(d.pendingAttendance ?? 0).padStart(2, "0")} Batch`,
+          });
+        }
+      })
+      .catch(() => {
+      });
+  }, []);
+
   return (
     <div className="space-y-6">
-      <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-xs">
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
-              Faculty Workspace &bull; Dr. Anita Verma
-            </h1>
-            <p className="text-xs sm:text-sm text-slate-500 mt-1">
-              Department of Computer Science & Engineering &bull; Employee ID: FAC-204
-            </p>
-          </div>
-          <span className="bg-indigo-100 text-indigo-800 text-xs font-bold px-3 py-1 rounded-full border border-indigo-200">
-            Faculty Access
-          </span>
+      <div className="bg-white p-6 rounded border border-[#D9D4CA]">
+        <div>
+          <h1 className="text-xl sm:text-2xl font-bold text-[#141B24] tracking-tight">
+            {info ? `Faculty Workspace — ${info.name}` : "Faculty Workspace"}
+          </h1>
+          <p className="text-xs sm:text-sm text-slate-600 mt-1">
+            {info ? `${info.department} • Employee ID: ${info.employeeCode}` : "Loading faculty profile..."}
+          </p>
         </div>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-xs">
+        <div className="bg-white p-5 rounded border border-[#D9D4CA]">
           <span className="text-xs font-semibold text-slate-500 uppercase">Assigned Subjects</span>
-          <div className="text-2xl font-extrabold text-slate-900 mt-1">03 Courses</div>
-          <span className="text-xs text-slate-500 mt-1 block">CS302, CS401, CS303P</span>
+          <div className="text-2xl font-extrabold text-[#141B24] mt-1">
+            {info ? info.assignedCourses : "—"}
+          </div>
+          <span className="text-xs text-slate-500 mt-1 block">{info ? info.courseCodes : "—"}</span>
         </div>
-        <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-xs">
+        <div className="bg-white p-5 rounded border border-[#D9D4CA]">
           <span className="text-xs font-semibold text-slate-500 uppercase">Today&apos;s Lectures</span>
-          <div className="text-2xl font-extrabold text-blue-700 mt-1">02 Classes</div>
-          <span className="text-xs text-slate-500 mt-1 block">11:15 AM (OS), 03:00 PM (Lab)</span>
+          <div className="text-2xl font-extrabold text-[#1B365D] mt-1">
+            {info ? info.todayLectures : "—"}
+          </div>
+          <span className="text-xs text-slate-500 mt-1 block">Scheduled lecture hours</span>
         </div>
-        <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-xs">
+        <div className="bg-white p-5 rounded border border-[#D9D4CA]">
           <span className="text-xs font-semibold text-slate-500 uppercase">Pending Attendance</span>
-          <div className="text-2xl font-extrabold text-amber-600 mt-1">01 Batch</div>
-          <span className="text-xs text-slate-500 mt-1 block">CSE 3rd Year (Sec A)</span>
+          <div className="text-2xl font-extrabold text-amber-600 mt-1">
+            {info ? info.pendingAttendance : "—"}
+          </div>
+          <span className="text-xs text-slate-500 mt-1 block">Awaiting daily sync</span>
         </div>
       </div>
     </div>
   );
 }
-

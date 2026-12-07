@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { UserProfile } from "@/types/auth";
+import { notificationApi } from "@/lib/api";
 import { Bars3Icon, BellIcon } from "@/components/Icons";
 
 interface HeaderProps {
@@ -11,12 +12,6 @@ interface HeaderProps {
   subtitle?: string;
 }
 
-const DEFAULT_ALERTS = [
-  { id: 1, title: "CS301 Assignment 2 due on 15 Nov", time: "2h ago" },
-  { id: 2, title: "Mid-Sem Exam Hall Seating released", time: "Yesterday" },
-  { id: 3, title: "Library books due in 3 days", time: "2d ago" },
-];
-
 export function Header({
   user,
   onOpenMobile,
@@ -24,26 +19,45 @@ export function Header({
   subtitle = "Semester 5 • Academic Year 2026–2027",
 }: HeaderProps) {
   const [notifOpen, setNotifOpen] = useState(false);
-  const [hasUnread, setHasUnread] = useState(true);
+  const [alerts, setAlerts] = useState<Array<{ id: number; title: string; time: string; unread: boolean }>>([]);
+  const [unreadCount, setUnreadCount] = useState(0);
+
+  useEffect(() => {
+    notificationApi
+      .getAll()
+      .then((res) => {
+        if (Array.isArray(res.items)) setAlerts(res.items);
+        setUnreadCount(res.unreadCount ?? 0);
+      })
+      .catch(() => {
+      });
+  }, []);
+
+  const handleMarkRead = async () => {
+    try {
+      const res = await notificationApi.markAllRead();
+      if (Array.isArray(res.items)) setAlerts(res.items);
+      setUnreadCount(0);
+    } catch {
+    }
+  };
 
   return (
-    <header className="bg-white border-b border-slate-200 sticky top-0 z-30 px-4 sm:px-6 py-3 flex items-center justify-between shadow-xs">
+    <header className="bg-white border-b border-[#D9D4CA] sticky top-0 z-30 px-4 sm:px-6 py-3 flex items-center justify-between">
       <div className="flex items-center gap-3">
         <button
           type="button"
           onClick={onOpenMobile}
-          className="md:hidden p-1.5 rounded-lg text-slate-600 hover:bg-slate-100 transition cursor-pointer"
+          className="md:hidden p-1.5 rounded border border-[#D9D4CA] text-slate-700 hover:bg-[#F4F2ED] cursor-pointer"
           aria-label="Open navigation menu"
         >
-          <Bars3Icon className="w-6 h-6" />
+          <Bars3Icon className="w-5 h-5" />
         </button>
         <div>
-          <div className="text-xs font-bold text-slate-900 uppercase tracking-wide">
+          <div className="text-xs font-bold text-[#141B24] uppercase tracking-wide">
             {title}
           </div>
-          <div className="text-[11px] text-slate-500 font-medium">
-            {subtitle}
-          </div>
+          <div className="text-[11px] text-slate-600">{subtitle}</div>
         </div>
       </div>
 
@@ -51,49 +65,58 @@ export function Header({
         <button
           type="button"
           onClick={() => setNotifOpen((prev) => !prev)}
-          className="relative p-2 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-lg cursor-pointer transition"
-          aria-label="Notifications"
+          className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-[#F4F2ED] rounded border border-[#D9D4CA] cursor-pointer"
+          aria-label="Mail & Circulars"
         >
-          <BellIcon className="w-5 h-5" />
-          {hasUnread && (
-            <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-blue-600 ring-2 ring-white"></span>
+          <BellIcon className="w-4 h-4 text-slate-600" />
+          <span className="hidden sm:inline">Alerts</span>
+          {unreadCount > 0 && (
+            <span className="font-mono text-[11px] font-bold text-[#1B365D]">
+              ({unreadCount})
+            </span>
           )}
         </button>
 
         {notifOpen && (
-          <div className="absolute right-0 top-11 w-72 bg-white border border-slate-200 rounded-xl shadow-lg z-40 overflow-hidden">
-            <div className="px-3.5 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
-              <span className="text-xs font-bold text-slate-900">Notifications</span>
-              {hasUnread && (
+          <div className="absolute right-0 top-10 w-80 bg-white border border-[#C9C3B8] rounded z-40 overflow-hidden">
+            <div className="px-3.5 py-2.5 bg-[#F9F8F5] border-b border-[#D9D4CA] flex items-center justify-between">
+              <span className="text-xs font-bold text-[#141B24]">Departmental Alerts</span>
+              {unreadCount > 0 && (
                 <button
                   type="button"
-                  onClick={() => setHasUnread(false)}
-                  className="text-[11px] font-semibold text-blue-700 hover:underline cursor-pointer"
+                  onClick={handleMarkRead}
+                  className="text-[11px] font-semibold text-[#1B365D] underline hover:no-underline cursor-pointer"
                 >
-                  Mark all read
+                  Mark read
                 </button>
               )}
             </div>
-            <div className="divide-y divide-slate-100">
-              {DEFAULT_ALERTS.map((a) => (
-                <div key={a.id} className="px-3.5 py-2.5 text-xs hover:bg-slate-50">
-                  <div className="font-medium text-slate-800">{a.title}</div>
-                  <div className="text-[10px] text-slate-400 mt-0.5">{a.time}</div>
-                </div>
-              ))}
+            <div className="divide-y divide-[#ECE9E2] max-h-72 overflow-y-auto">
+              {alerts.length === 0 ? (
+                <div className="px-3.5 py-4 text-xs text-slate-500 text-center">No pending alerts</div>
+              ) : (
+                alerts.map((a) => (
+                  <div key={a.id} className="px-3.5 py-2.5 text-xs hover:bg-[#F9F8F5]">
+                    <div className={a.unread ? "text-[#141B24] font-semibold" : "text-slate-600"}>
+                      {a.title}
+                    </div>
+                    <div className="text-[11px] text-slate-500 mt-0.5 font-mono">{a.time}</div>
+                  </div>
+                ))
+              )}
             </div>
           </div>
         )}
 
-        <div className="flex items-center gap-2.5 pl-3 border-l border-slate-200">
-          <div className="w-8 h-8 rounded-full bg-blue-700 text-white flex items-center justify-center text-xs font-bold shadow-xs">
+        <div className="flex items-center gap-2.5 pl-3 border-l border-[#D9D4CA]">
+          <div className="w-8 h-8 rounded bg-[#1B365D] text-white flex items-center justify-center text-xs font-bold">
             {user.initials}
           </div>
           <div className="hidden sm:block text-left">
-            <div className="text-xs font-bold text-slate-900 leading-tight">
+            <div className="text-xs font-bold text-[#141B24] leading-tight">
               {user.name}
             </div>
-            <div className="text-[10px] text-slate-500 font-medium font-mono">
+            <div className="text-[11px] text-slate-600 font-mono">
               {user.identifier}
             </div>
           </div>
@@ -102,4 +125,3 @@ export function Header({
     </header>
   );
 }
-

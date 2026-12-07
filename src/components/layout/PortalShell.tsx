@@ -2,29 +2,42 @@
 
 import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { UserRole, UserProfile, MOCK_STUDENT_USER } from "@/types/auth";
-import { getAuthToken, readLocal } from "@/lib/api";
+import { UserRole, UserProfile } from "@/types/auth";
+import { authApi, clearAuthToken, getAuthToken, readSessionUser } from "@/lib/api";
 import { Sidebar } from "./Sidebar";
 import { Header } from "./Header";
 
 interface PortalShellProps {
   role: UserRole;
-  user?: UserProfile;
   headerTitle?: string;
   headerSubtitle?: string;
   children: React.ReactNode;
 }
 
+function toInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) {
+    return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+  }
+  return name.slice(0, 2).toUpperCase() || "--";
+}
+
 export function PortalShell({
   role,
-  user = MOCK_STUDENT_USER,
   headerTitle,
   headerSubtitle,
   children,
 }: PortalShellProps) {
   const router = useRouter();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [activeUser, setActiveUser] = useState<UserProfile>(user);
+  const [activeUser, setActiveUser] = useState<UserProfile>({
+    id: "",
+    name: "Loading...",
+    role,
+    identifier: role.toUpperCase(),
+    email: "",
+    initials: "--",
+  });
 
   useEffect(() => {
     const token = getAuthToken();
@@ -33,29 +46,47 @@ export function PortalShell({
       return;
     }
 
-    const stored = readLocal<{ name?: string; email?: string; role?: string } | null>(
-      "edusphere_user",
-      null
-    );
-    if (stored?.name && stored.role?.toLowerCase() === role) {
-      const parts = stored.name.trim().split(/\s+/);
-      const initials =
-        parts.length >= 2
-          ? `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase()
-          : stored.name.slice(0, 2).toUpperCase();
+    const stored = readSessionUser<{
+      userId?: number;
+      name?: string;
+      email?: string;
+      role?: string;
+    }>();
+    if (stored?.name) {
       Promise.resolve().then(() =>
         setActiveUser({
-          ...user,
+          id: String(stored.userId ?? ""),
           name: stored.name!,
-          email: stored.email || user.email,
-          initials,
+          role,
+          identifier: stored.email || role.toUpperCase(),
+          email: stored.email || "",
+          initials: toInitials(stored.name!),
         })
       );
     }
-  }, [router, role, user]);
+
+    authApi
+      .me()
+      .then((me) => {
+        setActiveUser({
+          id: String(me.userId),
+          name: me.name,
+          role,
+          identifier: me.identifier || me.email,
+          department: me.department,
+          year: me.year,
+          email: me.email,
+          initials: toInitials(me.name),
+        });
+      })
+      .catch(() => {
+        clearAuthToken();
+        router.push("/login");
+      });
+  }, [router, role]);
 
   return (
-    <div className="min-h-screen bg-slate-100 text-slate-800 antialiased">
+    <div className="min-h-screen bg-[#F4F2ED] text-[#141B24]">
       <Sidebar
         role={role}
         user={activeUser}

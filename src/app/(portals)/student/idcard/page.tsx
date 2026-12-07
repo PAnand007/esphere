@@ -1,29 +1,53 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { readLocal } from "@/lib/api";
+import { studentApi } from "@/lib/api";
 
 export default function IDCardPage() {
-  const [studentName, setStudentName] = useState("Rahul Sharma");
+  const [card, setCard] = useState<{
+    name: string;
+    rollNo: string;
+    course: string;
+    year: string;
+    batch: string;
+  } | null>(null);
 
   useEffect(() => {
-    const stored = readLocal<{ name?: string; role?: string } | null>("edusphere_user", null);
-    if (stored?.name && stored.role?.toLowerCase() === "student") {
-      Promise.resolve().then(() => setStudentName(stored.name!));
+    async function loadProfile() {
+      try {
+        const p = await studentApi.getProfile();
+        if (p) {
+          const yr = p.currentYear;
+          setCard({
+            name: p.user?.name || p.rollNo || "-",
+            rollNo: p.rollNo || "-",
+            course: p.course?.branch || p.course?.courseName || "Enrolled Program",
+            year: yr
+              ? `${yr}${yr === 1 ? "st" : yr === 2 ? "nd" : yr === 3 ? "rd" : "th"} Year`
+              : "-",
+            batch: p.batch || "-",
+          });
+        }
+      } catch {
+      }
     }
+    loadProfile();
   }, []);
 
-  const initials = studentName
-    .trim()
-    .split(/\s+/)
-    .map((p) => p[0])
-    .join("")
-    .slice(0, 2)
-    .toUpperCase() || "RS";
+  const initials = card
+    ? card.name
+        .trim()
+        .split(/\s+/)
+        .map((p) => p[0])
+        .join("")
+        .slice(0, 2)
+        .toUpperCase() || "--"
+    : "--";
+
   return (
     <div className="space-y-6 max-w-xl mx-auto">
       <div className="text-center">
-        <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
+        <h1 className="text-2xl font-bold text-[#141B24] tracking-tight">
           Digital Student Identity Card
         </h1>
         <p className="text-xs text-slate-500 mt-1">
@@ -31,70 +55,65 @@ export default function IDCardPage() {
         </p>
       </div>
 
-      <div className="bg-white rounded-2xl border-2 border-slate-300 shadow-md overflow-hidden">
-        <div className="bg-blue-700 text-white p-5 text-center">
-          <div className="text-xs font-bold uppercase tracking-widest text-blue-200">
+      <div className="bg-white rounded border border-[#C9C3B8] overflow-hidden">
+        <div className="bg-[#1B365D] text-white p-5 text-center border-b border-[#142947]">
+          <div className="text-[11px] font-semibold uppercase tracking-widest text-slate-200">
             ABC Institute of Technology
           </div>
-          <div className="text-base font-extrabold tracking-wide mt-0.5">
+          <div className="text-base font-bold tracking-wide mt-0.5">
             STUDENT IDENTITY CARD
           </div>
         </div>
 
         <div className="p-6 flex flex-col sm:flex-row items-center gap-6">
-          <div className="w-28 h-32 rounded-xl bg-slate-100 border-2 border-slate-300 flex flex-col items-center justify-center text-slate-400 shrink-0">
-            <div className="w-16 h-16 rounded-full bg-slate-200 flex items-center justify-center font-bold text-lg text-slate-600">
+          <div className="w-28 h-32 rounded-sm bg-[#F4F2ED] border border-[#C9C3B8] flex flex-col items-center justify-center text-slate-500 shrink-0">
+            <div className="w-16 h-16 rounded-sm bg-[#E5E0D5] border border-[#D9D4CA] flex items-center justify-center font-bold text-lg text-[#1B365D]">
               {initials}
             </div>
-            <span className="text-[10px] text-slate-500 font-semibold mt-2">PHOTO</span>
+            <span className="text-[10px] text-slate-600 font-semibold mt-2 uppercase tracking-wider">Portrait</span>
           </div>
 
-          <div className="flex-1 space-y-1.5 text-xs text-center sm:text-left">
+          <div className="flex-1 space-y-2 text-xs text-center sm:text-left">
             <div>
-              <span className="text-slate-400 block text-[10px] uppercase font-semibold">Student Name</span>
-              <span className="text-base font-extrabold text-slate-900">{studentName}</span>
+              <span className="text-slate-500 block text-[10px] uppercase font-semibold">Student Name</span>
+              <span className="text-base font-bold text-[#141B24]">{card ? card.name : "Loading..."}</span>
             </div>
             <div>
-              <span className="text-slate-400 block text-[10px] uppercase font-semibold">Roll Number</span>
-              <span className="font-mono font-bold text-blue-700 text-sm">21CS1005</span>
+              <span className="text-slate-500 block text-[10px] uppercase font-semibold">Roll Number</span>
+              <span className="font-mono font-bold text-[#1B365D] text-sm">{card ? card.rollNo : "—"}</span>
             </div>
             <div className="grid grid-cols-2 gap-2 pt-1">
               <div>
-                <span className="text-slate-400 block text-[10px] uppercase font-semibold">Course</span>
-                <span className="font-bold text-slate-800">B.Tech (CSE)</span>
+                <span className="text-slate-500 block text-[10px] uppercase font-semibold">Course</span>
+                <span className="font-bold text-[#141B24]">{card ? card.course : "—"}</span>
               </div>
               <div>
-                <span className="text-slate-400 block text-[10px] uppercase font-semibold">Academic Year</span>
-                <span className="font-bold text-slate-800">3rd Year</span>
+                <span className="text-slate-500 block text-[10px] uppercase font-semibold">Academic Year</span>
+                <span className="font-bold text-[#141B24]">{card ? card.year : "—"}</span>
               </div>
             </div>
             <div>
-              <span className="text-slate-400 block text-[10px] uppercase font-semibold">Academic Batch</span>
-              <span className="font-medium text-slate-700">2024 – 2028</span>
+              <span className="text-slate-500 block text-[10px] uppercase font-semibold">Academic Batch</span>
+              <span className="font-medium text-slate-700 font-mono">{card ? card.batch : "—"}</span>
             </div>
           </div>
         </div>
 
-        <div className="bg-slate-50 p-5 border-t border-slate-200 flex flex-col items-center">
-          <div className="w-48 h-10 flex items-center justify-center gap-1">
-            {[4, 2, 6, 2, 3, 5, 2, 6, 3, 2, 5, 4, 2, 6, 2, 3, 5, 2, 4, 3, 6, 2].map((w, idx) => (
-              <span key={idx} className="bg-slate-900 h-8 inline-block" style={{ width: `${w}px` }}></span>
-            ))}
-          </div>
-          <span className="font-mono text-xs font-bold text-slate-700 tracking-widest mt-1">
-            * 21CS1005 *
+        <div className="bg-[#F9F8F5] px-6 py-4 border-t border-[#D9D4CA] flex flex-col sm:flex-row items-center justify-between gap-2 text-xs">
+          <span className="font-mono font-bold text-[#141B24] tracking-wider">
+            REG-ID: {card ? card.rollNo : "—"}
           </span>
-          <span className="text-[10px] text-slate-400 mt-2 text-center">
-            Authorized by Controller of Examinations &bull; ABC Institute of Technology
+          <span className="text-[11px] text-slate-600">
+            Issuing Authority: Controller of Examinations &bull; ABC Institute
           </span>
         </div>
       </div>
 
-      <div className="flex justify-center gap-3">
+      <div className="flex justify-center">
         <button
           type="button"
-          onClick={() => window.print()}
-          className="px-5 py-2.5 bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold rounded-lg shadow-xs transition cursor-pointer"
+          onClick={() => void studentApi.downloadIdCardPdf().catch(() => window.print())}
+          className="erp-btn-primary px-5 py-2.5 text-xs font-bold"
         >
           Download PDF ID Card
         </button>

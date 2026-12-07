@@ -3,8 +3,8 @@ import { AuthLayout } from "@/components/AuthLayout";
 import { LoginForm } from "@/components/LoginForm";
 
 export const metadata: Metadata = {
-  title: "Login | College ERP Portal",
-  description: "Sign in to access your student or faculty academic records.",
+  title: "Sign In | ABC Institute ERP",
+  description: "Sign in to open your student, faculty, or administration portal.",
 };
 
 export default function LoginPage() {
@@ -14,4 +14,3 @@ export default function LoginPage() {
     </AuthLayout>
   );
 }
-

@@ -1,67 +1,88 @@
-import React from "react";
+"use client";
+
+import React, { useState, useEffect } from "react";
+import { studentApi } from "@/lib/api";
 
 export function SemesterTrendChart() {
-  const semesterTrend = [
-    { sem: "Sem 1", pct: 75, height: 75 },
-    { sem: "Sem 2", pct: 80, height: 80 },
-    { sem: "Sem 3", pct: 70, height: 70 },
-    { sem: "Sem 4", pct: 85, height: 85 },
-    { sem: "Sem 5", pct: 82, height: 82, current: true },
-    { sem: "Sem 6", pct: 0, height: 0, upcoming: true },
-  ];
+  const [trend, setTrend] = useState<
+    Array<{ sem: string; pct: number; current: boolean; upcoming: boolean }>
+  >([]);
+  const [loaded, setLoaded] = useState(false);
+
+  useEffect(() => {
+    studentApi
+      .getAttendanceTrend()
+      .then((data) => {
+        if (Array.isArray(data)) setTrend(data);
+      })
+      .catch(() => {
+      })
+      .finally(() => setLoaded(true));
+  }, []);
+
+  const currentItem = trend.find((t) => t.current);
 
   return (
-    <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-xs flex flex-col justify-between">
+    <div className="erp-panel p-5 sm:p-6 flex flex-col justify-between">
       <div>
-        <div className="pb-4 border-b border-slate-100">
-          <h2 className="text-base font-bold text-slate-900">
-            Semester Attendance Trend
+        <div className="pb-3.5 border-b border-[#ECE9E2]">
+          <h2 className="text-sm font-bold text-[#141B24] uppercase tracking-wide">
+            Term-wise Attendance Progression
           </h2>
-          <p className="text-xs text-slate-500">
-            Progression across all academic terms
+          <p className="text-xs text-slate-600 mt-0.5">
+            Recorded percentage per academic semester (75% examination eligibility line)
           </p>
         </div>
 
         <div className="pt-8 pb-4">
-          <div className="h-48 w-full flex items-end justify-between gap-2 sm:gap-4 px-2 border-b border-slate-200 relative">
+          <div className="h-44 w-full flex items-end justify-between gap-2 sm:gap-4 px-2 border-b border-[#D9D4CA] relative">
             <div
-              className="absolute w-full border-b border-dashed border-red-400 z-10 pointer-events-none"
+              className="absolute w-full border-b border-dashed border-red-600/70 z-10 pointer-events-none"
               style={{ bottom: "75%" }}
             >
-              <span className="absolute right-0 -top-4 text-[10px] font-bold text-red-600 bg-white px-1">
-                75% Mandatory
+              <span className="absolute right-0 -top-4 text-[10px] font-bold text-red-700 bg-white px-1">
+                75% Min
               </span>
             </div>
 
-            {semesterTrend.map((item) => (
-              <div key={item.sem} className="flex-1 flex flex-col items-center h-full justify-end group">
-                <div className="text-[11px] font-bold text-slate-600 mb-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                  {item.upcoming ? "-" : `${item.pct}%`}
-                </div>
-                <div
-                  className={`w-full max-w-[36px] rounded-t-md transition-all ${
-                    item.upcoming
-                      ? "bg-slate-200 border border-dashed border-slate-300"
-                      : item.current
-                      ? "bg-blue-600 shadow-xs"
-                      : "bg-slate-300 group-hover:bg-blue-400"
-                  }`}
-                  style={{ height: item.upcoming ? "10%" : `${item.height}%` }}
-                />
-                <span className="text-[11px] font-semibold text-slate-600 mt-2">
-                  {item.sem}
-                </span>
+            {trend.length === 0 ? (
+              <div className="w-full text-center self-center text-xs text-slate-500">
+                {loaded ? "No semester attendance history recorded." : "Loading term history..."}
               </div>
-            ))}
+            ) : (
+              trend.map((item) => (
+                <div key={item.sem} className="flex-1 flex flex-col items-center h-full justify-end">
+                  <div className="text-[11px] font-mono font-semibold text-slate-700 mb-1">
+                    {item.upcoming ? "—" : `${item.pct}%`}
+                  </div>
+                  <div
+                    className={`w-full max-w-[34px] rounded-t-xs ${
+                      item.upcoming
+                        ? "bg-[#EFECE5] border border-dashed border-[#C9C3B8]"
+                        : item.current
+                        ? "bg-[#1B365D]"
+                        : "bg-[#9AA8BA]"
+                    }`}
+                    style={{ height: item.upcoming ? "10%" : `${Math.min(100, item.pct)}%` }}
+                  />
+                  <span className="text-[11px] font-semibold text-slate-700 mt-2">
+                    {item.sem}
+                  </span>
+                </div>
+              ))
+            )}
           </div>
         </div>
 
-        <div className="mt-4 p-3 bg-slate-50 rounded-lg border border-slate-200 text-xs text-slate-600 flex items-center justify-between">
-          <span>Current Term: <strong>Semester 5</strong></span>
-          <span className="text-blue-700 font-bold">82.0% Overall</span>
+        <div className="mt-3 p-3 erp-panel-muted text-xs text-slate-700 flex items-center justify-between">
+          <span>
+            Active Term: <strong>{currentItem ? currentItem.sem : "—"}</strong>
+          </span>
+          <span className="text-[#1B365D] font-bold font-mono">
+            {currentItem ? `${currentItem.pct}% Recorded` : "—"}
+          </span>
         </div>
       </div>
     </div>
   );
 }
-

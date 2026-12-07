@@ -10,7 +10,7 @@ import {
   XMarkIcon,
   CheckIcon,
 } from "@/components/Icons";
-import { adminApi, readLocal, writeLocal } from "@/lib/api";
+import { adminApi } from "@/lib/api";
 
 interface StudentRecord {
   studentId: number;
@@ -24,77 +24,8 @@ interface StudentRecord {
   status: "ACTIVE" | "PENDING_DUES" | "BACKLOG";
 }
 
-const INITIAL_STUDENTS: StudentRecord[] = [
-  {
-    studentId: 1,
-    rollNo: "21CS1001",
-    name: "Aarav Patel",
-    email: "aarav.p@abctech.edu",
-    phoneNo: "+91 98765 43210",
-    branch: "Computer Science",
-    semester: 5,
-    batch: "2023-2027",
-    status: "ACTIVE",
-  },
-  {
-    studentId: 2,
-    rollNo: "21CS1002",
-    name: "Ananya Iyer",
-    email: "ananya.i@abctech.edu",
-    phoneNo: "+91 98765 43211",
-    branch: "Computer Science",
-    semester: 5,
-    batch: "2023-2027",
-    status: "ACTIVE",
-  },
-  {
-    studentId: 3,
-    rollNo: "21EC1015",
-    name: "Rohan Gupta",
-    email: "rohan.g@abctech.edu",
-    phoneNo: "+91 98765 43212",
-    branch: "Electronics & Comm",
-    semester: 5,
-    batch: "2023-2027",
-    status: "PENDING_DUES",
-  },
-  {
-    studentId: 4,
-    rollNo: "21IT1024",
-    name: "Sneha Reddy",
-    email: "sneha.r@abctech.edu",
-    phoneNo: "+91 98765 43213",
-    branch: "Information Technology",
-    semester: 5,
-    batch: "2023-2027",
-    status: "ACTIVE",
-  },
-  {
-    studentId: 5,
-    rollNo: "21ME1032",
-    name: "Vikram Malhotra",
-    email: "vikram.m@abctech.edu",
-    phoneNo: "+91 98765 43214",
-    branch: "Mechanical Engineering",
-    semester: 5,
-    batch: "2023-2027",
-    status: "BACKLOG",
-  },
-  {
-    studentId: 6,
-    rollNo: "22CS2008",
-    name: "Pooja Hegde",
-    email: "pooja.h@abctech.edu",
-    phoneNo: "+91 98765 43215",
-    branch: "Computer Science",
-    semester: 3,
-    batch: "2024-2028",
-    status: "ACTIVE",
-  },
-];
-
 export default function AdminStudentsPage() {
-  const [students, setStudents] = useState<StudentRecord[]>(INITIAL_STUDENTS);
+  const [students, setStudents] = useState<StudentRecord[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedBranch, setSelectedBranch] = useState("ALL");
   const [selectedSemester, setSelectedSemester] = useState("ALL");
@@ -116,36 +47,36 @@ export default function AdminStudentsPage() {
 
   const [notification, setNotification] = useState<string | null>(null);
 
-  useEffect(() => {
-    const saved = readLocal<StudentRecord[] | null>("edusphere_admin_students", null);
-    if (saved) Promise.resolve().then(() => setStudents(saved));
-    async function loadData() {
-      try {
-        const data = await adminApi.getStudents();
-        if (data && Array.isArray(data) && data.length > 0) {
-          const mapped: StudentRecord[] = data.map((s: any) => ({
-            studentId: s.studentId,
-            rollNo: s.rollNo,
-            name: s.user?.name || "Student " + s.studentId,
-            email: s.user?.email || "student@abctech.edu",
-            phoneNo: s.phoneNo || "+91 90000 00000",
-            branch: s.course?.courseName || "Engineering",
-            semester: s.currentSemester || 5,
-            batch: s.batch || "2023-2027",
-            status: "ACTIVE",
-          }));
-          setStudents(mapped);
-        }
-      } catch {
-      }
-    }
-    loadData();
-  }, []);
-
   const showNotification = (msg: string) => {
     setNotification(msg);
     setTimeout(() => setNotification(null), 3500);
   };
+
+  useEffect(() => {
+    async function loadData() {
+      try {
+        const data = await adminApi.getStudents();
+        if (Array.isArray(data)) {
+          setStudents(
+            data.map((s: any) => ({
+              studentId: s.studentId,
+              rollNo: s.rollNo,
+              name: s.user?.name || s.rollNo,
+              email: s.user?.email || "-",
+              phoneNo: s.phoneNo || "-",
+              branch: s.course?.branch || s.course?.courseName || "Unassigned",
+              semester: s.currentSemester || 1,
+              batch: s.batch || "-",
+              status: "ACTIVE",
+            }))
+          );
+        }
+      } catch (err: unknown) {
+        showNotification(err instanceof Error ? err.message : "Failed to load students.");
+      }
+    }
+    loadData();
+  }, []);
 
   const handleOpenAdd = () => {
     setModalMode("ADD");
@@ -184,42 +115,68 @@ export default function AdminStudentsPage() {
 
     try {
       await adminApi.deleteStudent(id);
-    } catch {
+      setStudents((prev) => prev.filter((s) => s.studentId !== id));
+      showNotification(`Student record for ${name} removed.`);
+    } catch (err: unknown) {
+      showNotification(err instanceof Error ? err.message : "Failed to remove student.");
     }
-
-    setStudents((prev) => {
-      const updated = prev.filter((s) => s.studentId !== id);
-      writeLocal("edusphere_admin_students", updated);
-      return updated;
-    });
-    showNotification(`Student record for ${name} removed.`);
   };
 
-  const handleSave = (e: React.FormEvent) => {
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formData.name.trim() || !formData.rollNo.trim()) return;
 
-    if (modalMode === "ADD") {
-      const newRecord: StudentRecord = {
-        studentId: Date.now(),
-        ...formData,
-      };
-      setStudents((prev) => {
-        const updated = [newRecord, ...prev];
-        writeLocal("edusphere_admin_students", updated);
-        return updated;
-      });
-      showNotification(`Enrolled student ${formData.name} (${formData.rollNo}).`);
-    } else if (modalMode === "EDIT" && activeStudentId !== null) {
-      setStudents((prev) => {
-        const updated = prev.map((s) => (s.studentId === activeStudentId ? { ...s, ...formData } : s));
-        writeLocal("edusphere_admin_students", updated);
-        return updated;
-      });
-      showNotification(`Updated student ${formData.name}.`);
+    try {
+      if (modalMode === "ADD") {
+        const res = await adminApi.createStudent({
+          rollNo: formData.rollNo,
+          name: formData.name,
+          email: formData.email,
+          phoneNo: formData.phoneNo,
+          branch: formData.branch,
+          currentSemester: formData.semester,
+          batch: formData.batch,
+        });
+        const newRecord: StudentRecord = {
+          studentId: res.studentId,
+          rollNo: res.rollNo,
+          name: res.user?.name || formData.name,
+          email: res.user?.email || formData.email,
+          phoneNo: res.phoneNo || formData.phoneNo,
+          branch: res.course?.branch || res.course?.courseName || formData.branch,
+          semester: res.currentSemester || formData.semester,
+          batch: res.batch || formData.batch,
+          status: formData.status,
+        };
+        setStudents((prev) => [newRecord, ...prev]);
+        showNotification(`Enrolled student ${formData.name} (${formData.rollNo}).`);
+      } else if (modalMode === "EDIT" && activeStudentId !== null) {
+        const res = await adminApi.updateStudent(activeStudentId, {
+          rollNo: formData.rollNo,
+          name: formData.name,
+          email: formData.email,
+          phoneNo: formData.phoneNo,
+          branch: formData.branch,
+          currentSemester: formData.semester,
+          batch: formData.batch,
+        });
+        setStudents((prev) =>
+          prev.map((s) =>
+            s.studentId === activeStudentId
+              ? {
+                  ...s,
+                  ...formData,
+                  branch: res.course?.branch || res.course?.courseName || formData.branch,
+                }
+              : s
+          )
+        );
+        showNotification(`Updated student ${formData.name}.`);
+      }
+      setIsModalOpen(false);
+    } catch (err: unknown) {
+      showNotification(err instanceof Error ? err.message : "Failed to save student.");
     }
-
-    setIsModalOpen(false);
   };
 
   const filteredStudents = students.filter((s) => {
@@ -235,20 +192,20 @@ export default function AdminStudentsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-xs flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+      <div className="bg-white p-6 rounded border border-[#D9D4CA] flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
+          <h1 className="text-xl sm:text-2xl font-bold text-[#141B24] tracking-tight">
             Student Records &amp; Enrollment Registry
           </h1>
-          <p className="text-xs sm:text-sm text-slate-500 mt-1">
-            Endpoint: <code className="bg-slate-100 text-blue-700 px-1 py-0.5 rounded font-mono text-xs">/api/admin/students</code> &bull; Total Registered: {students.length} Students
+          <p className="text-xs sm:text-sm text-slate-600 mt-1">
+            Total Enrolled: {students.length} students
           </p>
         </div>
 
         <button
           type="button"
           onClick={handleOpenAdd}
-          className="text-xs font-bold px-4 py-2.5 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors flex items-center gap-1.5 shadow-xs cursor-pointer"
+          className="text-xs font-bold px-4 py-2.5 bg-[#1B365D] text-white rounded hover:bg-[#142947] transition-colors flex items-center gap-1.5 cursor-pointer"
         >
           <PlusIcon className="w-4 h-4" />
           Enroll New Student
@@ -256,13 +213,13 @@ export default function AdminStudentsPage() {
       </div>
 
       {notification && (
-        <div className="p-4 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl text-xs font-semibold flex items-center gap-2">
+        <div className="p-4 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded text-xs font-semibold flex items-center gap-2">
           <CheckIcon className="w-4 h-4 text-emerald-600" />
           {notification}
         </div>
       )}
 
-      <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs flex flex-col lg:flex-row gap-3 items-stretch lg:items-center justify-between">
+      <div className="bg-white p-4 rounded border border-[#D9D4CA] flex flex-col lg:flex-row gap-3 items-stretch lg:items-center justify-between">
         <div className="flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-1.5 text-xs text-slate-500">
             <FunnelIcon className="w-4 h-4" />
@@ -272,7 +229,7 @@ export default function AdminStudentsPage() {
           <select
             value={selectedBranch}
             onChange={(e) => setSelectedBranch(e.target.value)}
-            className="text-xs bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-slate-800 font-medium focus:ring-2 focus:ring-blue-600 focus:outline-hidden"
+            className="text-xs bg-[#F9F8F5] border border-[#D9D4CA] rounded px-2.5 py-1.5 text-slate-800 font-medium focus:ring-2 focus:ring-[#1B365D] focus:outline-hidden"
           >
             <option value="ALL">All Departments</option>
             <option value="Computer Science">Computer Science</option>
@@ -284,7 +241,7 @@ export default function AdminStudentsPage() {
           <select
             value={selectedSemester}
             onChange={(e) => setSelectedSemester(e.target.value)}
-            className="text-xs bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-slate-800 font-medium focus:ring-2 focus:ring-blue-600 focus:outline-hidden"
+            className="text-xs bg-[#F9F8F5] border border-[#D9D4CA] rounded px-2.5 py-1.5 text-slate-800 font-medium focus:ring-2 focus:ring-[#1B365D] focus:outline-hidden"
           >
             <option value="ALL">All Semesters</option>
             <option value="3">Semester 3</option>
@@ -300,15 +257,15 @@ export default function AdminStudentsPage() {
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search by Roll No, Name or Email..."
-            className="w-full text-xs bg-slate-50 border border-slate-200 rounded-lg pl-9 pr-3 py-2 text-slate-900 focus:outline-hidden focus:bg-white focus:ring-2 focus:ring-blue-600"
+            className="w-full text-xs bg-[#F9F8F5] border border-[#D9D4CA] rounded pl-9 pr-3 py-2 text-[#141B24] focus:outline-hidden focus:bg-white focus:ring-2 focus:ring-[#1B365D]"
           />
         </div>
       </div>
 
-      <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
+      <div className="bg-white rounded border border-[#D9D4CA] overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 text-slate-600 border-b border-slate-200 font-bold uppercase text-[10px] tracking-wider">
+            <thead className="bg-[#F9F8F5] text-slate-600 border-b border-[#D9D4CA] font-bold uppercase text-[10px] tracking-wider">
               <tr>
                 <th className="px-4 py-3">Roll Number</th>
                 <th className="px-4 py-3">Student Name</th>
@@ -321,12 +278,12 @@ export default function AdminStudentsPage() {
             </thead>
             <tbody className="divide-y divide-slate-100 font-medium">
               {filteredStudents.map((st) => (
-                <tr key={st.studentId} className="hover:bg-slate-50/80 transition-colors">
-                  <td className="px-4 py-3 font-mono font-bold text-blue-700">
+                <tr key={st.studentId} className="hover:bg-[#F9F8F5]/80 transition-colors">
+                  <td className="px-4 py-3 font-mono font-bold text-[#1B365D]">
                     {st.rollNo}
                   </td>
                   <td className="px-4 py-3">
-                    <div className="font-bold text-slate-900">{st.name}</div>
+                    <div className="font-bold text-[#141B24]">{st.name}</div>
                     <div className="text-[11px] text-slate-400">{st.email}</div>
                   </td>
                   <td className="px-4 py-3 text-slate-700">
@@ -357,7 +314,7 @@ export default function AdminStudentsPage() {
                       <button
                         type="button"
                         onClick={() => handleOpenEdit(st)}
-                        className="p-1.5 text-slate-600 hover:text-blue-600 hover:bg-blue-50 rounded-md transition-colors cursor-pointer"
+                        className="p-1.5 text-slate-600 hover:text-[#1B365D] hover:bg-blue-50 rounded-md transition-colors cursor-pointer"
                         title="Edit Student"
                       >
                         <PencilSquareIcon className="w-4 h-4" />
@@ -386,10 +343,10 @@ export default function AdminStudentsPage() {
       </div>
 
       {isModalOpen && (
-        <div className="fixed inset-0 bg-slate-900/60 z-50 flex items-center justify-center p-4 backdrop-blur-xs">
-          <div className="bg-white rounded-xl shadow-xl border border-slate-200 max-w-lg w-full overflow-hidden">
-            <div className="p-4 sm:p-5 border-b border-slate-200 flex items-center justify-between bg-slate-50">
-              <h2 className="text-base font-bold text-slate-900">
+        <div className="fixed inset-0 bg-[#141B24]/45 z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded border border-[#D9D4CA] max-w-lg w-full overflow-hidden">
+            <div className="p-4 sm:p-5 border-b border-[#D9D4CA] flex items-center justify-between bg-[#F9F8F5]">
+              <h2 className="text-base font-bold text-[#141B24]">
                 {modalMode === "ADD" ? "Enroll New Student" : `Edit Student: ${formData.rollNo}`}
               </h2>
               <button
@@ -410,7 +367,7 @@ export default function AdminStudentsPage() {
                     required
                     value={formData.rollNo}
                     onChange={(e) => setFormData({ ...formData, rollNo: e.target.value })}
-                    className="w-full text-xs font-mono font-bold bg-white border border-slate-300 rounded-lg px-3 py-2 text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-blue-600"
+                    className="w-full text-xs font-mono font-bold bg-white border border-slate-300 rounded px-3 py-2 text-[#141B24] focus:outline-hidden focus:ring-2 focus:ring-[#1B365D]"
                   />
                 </div>
                 <div>
@@ -421,7 +378,7 @@ export default function AdminStudentsPage() {
                     placeholder="e.g. Ramesh Kumar"
                     value={formData.name}
                     onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                    className="w-full text-xs bg-white border border-slate-300 rounded-lg px-3 py-2 text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-blue-600"
+                    className="w-full text-xs bg-white border border-slate-300 rounded px-3 py-2 text-[#141B24] focus:outline-hidden focus:ring-2 focus:ring-[#1B365D]"
                   />
                 </div>
               </div>
@@ -435,7 +392,7 @@ export default function AdminStudentsPage() {
                     placeholder="student@abctech.edu"
                     value={formData.email}
                     onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                    className="w-full text-xs bg-white border border-slate-300 rounded-lg px-3 py-2 text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-blue-600"
+                    className="w-full text-xs bg-white border border-slate-300 rounded px-3 py-2 text-[#141B24] focus:outline-hidden focus:ring-2 focus:ring-[#1B365D]"
                   />
                 </div>
                 <div>
@@ -445,7 +402,7 @@ export default function AdminStudentsPage() {
                     placeholder="+91 98765 00000"
                     value={formData.phoneNo}
                     onChange={(e) => setFormData({ ...formData, phoneNo: e.target.value })}
-                    className="w-full text-xs bg-white border border-slate-300 rounded-lg px-3 py-2 text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-blue-600"
+                    className="w-full text-xs bg-white border border-slate-300 rounded px-3 py-2 text-[#141B24] focus:outline-hidden focus:ring-2 focus:ring-[#1B365D]"
                   />
                 </div>
               </div>
@@ -456,7 +413,7 @@ export default function AdminStudentsPage() {
                   <select
                     value={formData.branch}
                     onChange={(e) => setFormData({ ...formData, branch: e.target.value })}
-                    className="w-full text-xs bg-white border border-slate-300 rounded-lg px-3 py-2 text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-blue-600"
+                    className="w-full text-xs bg-white border border-slate-300 rounded px-3 py-2 text-[#141B24] focus:outline-hidden focus:ring-2 focus:ring-[#1B365D]"
                   >
                     <option value="Computer Science">Computer Science</option>
                     <option value="Electronics & Comm">Electronics &amp; Comm</option>
@@ -470,7 +427,7 @@ export default function AdminStudentsPage() {
                   <select
                     value={formData.semester}
                     onChange={(e) => setFormData({ ...formData, semester: Number(e.target.value) })}
-                    className="w-full text-xs bg-white border border-slate-300 rounded-lg px-3 py-2 text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-blue-600"
+                    className="w-full text-xs bg-white border border-slate-300 rounded px-3 py-2 text-[#141B24] focus:outline-hidden focus:ring-2 focus:ring-[#1B365D]"
                   >
                     <option value={1}>Sem 1</option>
                     <option value={2}>Sem 2</option>
@@ -488,7 +445,7 @@ export default function AdminStudentsPage() {
                   <select
                     value={formData.status}
                     onChange={(e) => setFormData({ ...formData, status: e.target.value as StudentRecord["status"] })}
-                    className="w-full text-xs bg-white border border-slate-300 rounded-lg px-3 py-2 text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-blue-600"
+                    className="w-full text-xs bg-white border border-slate-300 rounded px-3 py-2 text-[#141B24] focus:outline-hidden focus:ring-2 focus:ring-[#1B365D]"
                   >
                     <option value="ACTIVE">ACTIVE</option>
                     <option value="PENDING_DUES">PENDING DUES</option>
@@ -497,17 +454,17 @@ export default function AdminStudentsPage() {
                 </div>
               </div>
 
-              <div className="pt-3 border-t border-slate-200 flex justify-end gap-2">
+              <div className="pt-3 border-t border-[#D9D4CA] flex justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setIsModalOpen(false)}
-                  className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-lg cursor-pointer"
+                  className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 text-xs font-bold bg-blue-600 text-white rounded-lg hover:bg-blue-700 shadow-xs cursor-pointer"
+                  className="px-4 py-2 text-xs font-bold bg-[#1B365D] text-white rounded hover:bg-[#142947] cursor-pointer"
                 >
                   {modalMode === "ADD" ? "Save Student" : "Update Records"}
                 </button>

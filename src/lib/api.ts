@@ -1,5 +1,4 @@
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080";
-export const USE_BACKEND = process.env.NEXT_PUBLIC_USE_BACKEND === "true";
 
 export function getAuthToken(): string | null {
   if (typeof window === "undefined") return null;
@@ -19,52 +18,21 @@ export function clearAuthToken() {
   }
 }
 
-export interface OfflineDemoUser {
-  name: string;
-  email: string;
-  password: string;
-  role: string;
+export function readSessionUser<T>(): T | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = localStorage.getItem("edusphere_user");
+    return raw ? (JSON.parse(raw) as T) : null;
+  } catch {
+    return null;
+  }
 }
-
-const OFFLINE_DEMO_USERS_KEY = "edusphere_demo_users";
 
 export function isNetworkError(err: unknown): boolean {
   return err instanceof TypeError;
 }
 
-export function readLocal<T>(key: string, fallback: T): T {
-  if (typeof window === "undefined") return fallback;
-  try {
-    const raw = localStorage.getItem(key);
-    return raw ? (JSON.parse(raw) as T) : fallback;
-  } catch {
-    return fallback;
-  }
-}
-
-export function writeLocal<T>(key: string, value: T): void {
-  if (typeof window === "undefined") return;
-  localStorage.setItem(key, JSON.stringify(value));
-}
-
-export function saveOfflineDemoUser(user: OfflineDemoUser) {
-  if (typeof window === "undefined") return;
-  const users = getOfflineDemoUsers().filter(
-    (u) => u.email.toLowerCase() !== user.email.toLowerCase()
-  );
-  users.push({ ...user, email: user.email.trim().toLowerCase() });
-  writeLocal(OFFLINE_DEMO_USERS_KEY, users);
-}
-
-export function getOfflineDemoUsers(): OfflineDemoUser[] {
-  return readLocal<OfflineDemoUser[]>(OFFLINE_DEMO_USERS_KEY, []);
-}
-
 async function request<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
-  if (!USE_BACKEND) {
-    throw new TypeError("Standalone frontend mode");
-  }
-
   const token = getAuthToken();
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
@@ -81,7 +49,7 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
   });
 
   if (!response.ok) {
-    let errorMsg = `HTTP Error ${response.status}: ${response.statusText}`;
+    let errorMsg = `Request failed (${response.status}): ${response.statusText}`;
     try {
       const errorData = await response.json();
       if (errorData.message) errorMsg = errorData.message;
@@ -97,6 +65,28 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
   return response.json();
 }
 
+export async function downloadAuthorizedFile(
+  endpoint: string,
+  fallbackName: string
+): Promise<void> {
+  const token = getAuthToken();
+  const res = await fetch(`${API_BASE_URL}${endpoint}`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  if (!res.ok) {
+    throw new Error(`Download failed (${res.status})`);
+  }
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = fallbackName;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  URL.revokeObjectURL(url);
+}
+
 type AuthResult = {
   token: string;
   tokenType: string;
@@ -104,6 +94,14 @@ type AuthResult = {
   name: string;
   email: string;
   role: string;
+  emailVerified?: boolean;
+  requiresVerification?: boolean;
+};
+
+type ActionResult = {
+  success: boolean;
+  message: string;
+  emailProvider?: string;
 };
 
 export const authApi = {
@@ -127,6 +125,77 @@ export const authApi = {
       method: "POST",
       body: JSON.stringify(data),
     }),
+
+  me: () =>
+    request<{
+      userId: number;
+      name: string;
+      email: string;
+      role: string;
+      identifier: string;
+      department?: string;
+      year?: string;
+      emailVerified?: boolean;
+    }>("/api/auth/me"),
+
+  logout: () =>
+    request<{ message: string }>("/api/auth/logout", {
+      method: "POST",
+    }),
+
+  refresh: () =>
+    request<AuthResult>("/api/auth/refresh", {
+      method: "POST",
+    }),
+
+  changePassword: (data: { currentPassword: string; newPassword: string }) =>
+    request<AuthResult>("/api/auth/change-password", {
+      method: "POST",
+      body: JSON.stringify(data),
+    }),
+
+  verifyEmail: (data: { email?: string; token?: string; code?: string }) =>
+    request<ActionResult>("/api/auth/verify-email", {
+      method: "POST",
+      body: JSON.stringify(data),
+    }),
+
+  resendVerification: (email: string) =>
+    request<ActionResult>("/api/auth/resend-verification", {
+      method: "POST",
+      body: JSON.stringify({ email }),
+    }),
+
+  forgotPassword: (email: string) =>
+    request<ActionResult>("/api/auth/forgot-password", {
+      method: "POST",
+      body: JSON.stringify({ email }),
+    }),
+
+  resetPassword: (data: {
+    email?: string;
+    token?: string;
+    code?: string;
+    newPassword: string;
+  }) =>
+    request<ActionResult>("/api/auth/reset-password", {
+      method: "POST",
+      body: JSON.stringify(data),
+    }),
+};
+
+export const notificationApi = {
+  getAll: () =>
+    request<{
+      unreadCount: number;
+      items: Array<{ id: number; title: string; time: string; unread: boolean }>;
+    }>("/api/notifications"),
+
+  markAllRead: () =>
+    request<{
+      unreadCount: number;
+      items: Array<{ id: number; title: string; time: string; unread: boolean }>;
+    }>("/api/notifications/read", { method: "PUT" }),
 };
 
 export const studentApi = {
@@ -141,7 +210,33 @@ export const studentApi = {
 
   getProfile: () => request<any>("/api/student/profile"),
 
-  getAttendance: () =>
+  updateProfile: (data: { phone?: string; address?: string }) =>
+    request<any>("/api/student/profile", {
+      method: "PUT",
+      body: JSON.stringify(data),
+    }),
+
+  getBacklogs: () => request<any[]>("/api/student/backlogs"),
+
+  getTranscript: () => request<any>("/api/student/transcript"),
+
+  downloadAttendancePdf: () =>
+    downloadAuthorizedFile("/api/student/attendance.pdf", "attendance-report.pdf"),
+
+  downloadHallTicketPdf: () =>
+    downloadAuthorizedFile("/api/student/hall-ticket.pdf", "hall-ticket.pdf"),
+
+  downloadIdCardPdf: () =>
+    downloadAuthorizedFile("/api/student/id-card.pdf", "student-id-card.pdf"),
+
+  getSubjects: () => request<any[]>("/api/student/subjects"),
+
+  getSchedule: () =>
+    request<Array<{ time: string; subject: string; room: string; teacher: string }>>(
+      "/api/student/schedule"
+    ),
+
+  getAttendance: (semester?: number) =>
     request<
       Array<{
         subjectCode: string;
@@ -151,20 +246,60 @@ export const studentApi = {
         overallPct: number;
         status: string;
       }>
-    >("/api/student/attendance"),
+    >(`/api/student/attendance${semester ? `?semester=${semester}` : ""}`),
+
+  getAttendanceTrend: () =>
+    request<
+      Array<{
+        sem: string;
+        pct: number;
+        current: boolean;
+        upcoming: boolean;
+      }>
+    >("/api/student/attendance/trend"),
 
   getInternalMarks: (subjectId?: number) =>
     request<any[]>(`/api/student/internal-marks${subjectId ? `?subjectId=${subjectId}` : ""}`),
 
-  getExamTimetable: (semester: number) =>
-    request<any[]>(`/api/student/exam-timetable?semester=${semester}`),
+  getExamTimetable: (semester?: number) =>
+    request<any[]>(`/api/student/exam-timetable${semester ? `?semester=${semester}` : ""}`),
 
   getFees: () => request<any>("/api/student/fees"),
 
   getNotices: () => request<any[]>("/api/student/notices"),
+
+  getMessages: () => request<any[]>("/api/student/messages"),
+
+  markMessageRead: (id: number) =>
+    request<any>(`/api/student/messages/${id}/read`, { method: "PUT" }),
 };
 
 export const facultyApi = {
+  getDashboard: () =>
+    request<{
+      name: string;
+      department: string;
+      employeeCode: string;
+      assignedCourses: number;
+      courseCodes: string;
+      todayLectures: number;
+      pendingAttendance: number;
+    }>("/api/faculty/dashboard"),
+
+  getStudents: () => request<any[]>("/api/faculty/students"),
+
+  getSubjects: () => request<any[]>("/api/faculty/subjects"),
+
+  getCourses: () => request<any[]>("/api/faculty/courses"),
+
+  toggleCourseModule: (courseId: number, unit: number) =>
+    request<any>(`/api/faculty/courses/${courseId}/modules/${unit}`, { method: "PUT" }),
+
+  getNotices: () => request<any[]>("/api/faculty/notices"),
+
+  acknowledgeNotice: (id: number) =>
+    request<any>(`/api/faculty/notices/${id}/ack`, { method: "PUT" }),
+
   markAttendance: (data: {
     subjectId: number;
     date: string;
@@ -178,6 +313,14 @@ export const facultyApi = {
         entries: data.entries ?? data.records ?? [],
       }),
     }),
+
+  getMarks: (subjectId?: number, component?: string) => {
+    const params = new URLSearchParams();
+    if (subjectId) params.set("subjectId", String(subjectId));
+    if (component) params.set("component", component);
+    const qs = params.toString();
+    return request<any[]>(`/api/faculty/marks${qs ? `?${qs}` : ""}`);
+  },
 
   addMarks: (data: {
     studentId: number;
@@ -226,10 +369,28 @@ export const adminApi = {
       totalFeeRevenue: number;
       outstandingDues: number;
       collectionEfficiency: number;
+      departments: Array<{
+        name: string;
+        students: number;
+        faculty: number;
+        hod: string;
+        perf: string;
+      }>;
+      auditEvents: Array<{
+        time: string;
+        actor: string;
+        action: string;
+        status: string;
+      }>;
     }>("/api/admin/dashboard"),
 
   getStudents: () => request<any[]>("/api/admin/students"),
   getStudent: (id: number) => request<any>(`/api/admin/students/${id}`),
+  createStudent: (data: any) =>
+    request<any>("/api/admin/students", {
+      method: "POST",
+      body: JSON.stringify(data),
+    }),
   updateStudent: (id: number, data: any) =>
     request<any>(`/api/admin/students/${id}`, {
       method: "PUT",
@@ -257,7 +418,12 @@ export const adminApi = {
     }),
 
   getCourses: () => request<any[]>("/api/admin/courses"),
-  createCourse: (data: { courseName: string; courseCode: string; durationYears: number }) =>
+  createCourse: (data: {
+    courseName: string;
+    branch?: string;
+    courseCode?: string;
+    durationYears: string | number;
+  }) =>
     request<any>("/api/admin/courses", {
       method: "POST",
       body: JSON.stringify(data),
@@ -268,7 +434,12 @@ export const adminApi = {
     }),
 
   getSubjects: () => request<any[]>("/api/admin/subjects"),
-  createSubject: (data: { subjectName: string; subjectCode: string; semester: number; courseId: number }) =>
+  createSubject: (data: {
+    subjectName: string;
+    subjectCode: string;
+    semester: number;
+    courseId?: number;
+  }) =>
     request<any>("/api/admin/subjects", {
       method: "POST",
       body: JSON.stringify(data),
@@ -279,9 +450,29 @@ export const adminApi = {
     }),
 
   getNotices: () => request<any[]>("/api/admin/notices"),
-  createNotice: (data: { title: string; description: string; targetRole: string }) =>
+  createNotice: (data: {
+    title: string;
+    description: string;
+    targetRole: string;
+    urgent?: boolean;
+    category?: string;
+  }) =>
     request<any>("/api/admin/notices", {
       method: "POST",
+      body: JSON.stringify(data),
+    }),
+  updateNotice: (
+    id: number,
+    data: {
+      title?: string;
+      description?: string;
+      targetRole?: string;
+      urgent?: boolean;
+      category?: string;
+    }
+  ) =>
+    request<any>(`/api/admin/notices/${id}`, {
+      method: "PUT",
       body: JSON.stringify(data),
     }),
   deleteNotice: (id: number) =>
@@ -289,11 +480,123 @@ export const adminApi = {
       method: "DELETE",
     }),
 
-  createFeeStructure: (data: { studentId: number; totalAmount: number; academicYear: string }) =>
+  getFees: () => request<any[]>("/api/admin/fees"),
+  clearFee: (id: number) => request<any>(`/api/admin/fees/${id}/clear`, { method: "POST" }),
+  createFeeStructure: (data: {
+    studentId?: number;
+    rollNo?: string;
+    totalAmount?: number;
+    totalFees?: number;
+    lastDate?: string;
+    academicYear?: string;
+  }) =>
     request<any>("/api/admin/fees", {
       method: "POST",
       body: JSON.stringify(data),
     }),
+
+  getCacheStats: () => request<any>("/api/admin/cache/stats"),
+  clearCache: () => request<any>("/api/admin/cache/clear", { method: "POST" }),
+  getSecuritySummary: () => request<any>("/api/admin/security"),
+  getSystemStatus: () => request<any>("/api/admin/system"),
+};
+
+export const hodApi = {
+  getDashboard: () =>
+    request<{
+      hodName: string;
+      department: string;
+      employeeCode: string;
+      totalStudents: number;
+      totalFaculty: number;
+      activeBatches: number;
+      attendanceCompliance: number;
+      approvals: Array<{
+        id: number;
+        faculty: string;
+        course: string;
+        type: string;
+        status: "PENDING" | "APPROVED" | "REVISION";
+      }>;
+    }>("/api/hod/dashboard"),
+
+  updateApproval: (id: number, status: "PENDING" | "APPROVED" | "REVISION") =>
+    request<any>(`/api/hod/approvals/${id}`, {
+      method: "PUT",
+      body: JSON.stringify({ status }),
+    }),
+};
+
+export const accountantApi = {
+  getTransactions: () =>
+    request<{
+      todaysInflow: number;
+      pendingReconciliations: number;
+      semesterCollection: number;
+      outstandingDues: number;
+      collectionEfficiency: number;
+      transactions: Array<{
+        receipt: string;
+        student: string;
+        amountValue: number;
+        amount: string;
+        mode: string;
+        date: string;
+        status: "CLEARED" | "PROCESSING";
+      }>;
+    }>("/api/accountant/transactions"),
+
+  createTransaction: (data: { student: string; amount: number; mode: string }) =>
+    request<any>("/api/accountant/transactions", {
+      method: "POST",
+      body: JSON.stringify(data),
+    }),
+
+  clearTransaction: (receipt: string) =>
+    request<any>(`/api/accountant/transactions/${encodeURIComponent(receipt)}/clear`, {
+      method: "PUT",
+    }),
+};
+
+export const libraryApi = {
+  getCatalog: () =>
+    request<{
+      totalCopies: number;
+      checkedOut: number;
+      titleCount: number;
+      books: Array<{
+        isbn: string;
+        title: string;
+        author: string;
+        department: string;
+        totalCopies: number;
+        availableCopies: number;
+      }>;
+    }>("/api/library/books"),
+
+  addBook: (data: {
+    isbn: string;
+    title: string;
+    author: string;
+    department: string;
+    totalCopies: number;
+  }) =>
+    request<any>("/api/library/books", {
+      method: "POST",
+      body: JSON.stringify(data),
+    }),
+
+  issueBook: (
+    isbn: string,
+    borrower?: { borrowerName?: string; borrowerRollNo?: string; dueDate?: string }
+  ) =>
+    request<any>(`/api/library/books/${encodeURIComponent(isbn)}/issue`, {
+      method: "POST",
+      ...(borrower ? { body: JSON.stringify(borrower) } : {}),
+    }),
+
+  returnBook: (isbn: string) =>
+    request<any>(`/api/library/books/${encodeURIComponent(isbn)}/return`, { method: "POST" }),
 };
 
 export const examApi = {
@@ -320,5 +623,17 @@ export const feeApi = {
         ...data,
         amountPaid: data.amountPaid ?? data.amount ?? 0,
       }),
+    }),
+
+  downloadReceiptPdf: (installmentId: number) =>
+    downloadAuthorizedFile(`/api/fees/receipt/${installmentId}`, `receipt-${installmentId}.pdf`),
+};
+
+export const leaveApi = {
+  list: () => request<any[]>("/api/leaves"),
+  apply: (data: { leaveType: string; fromDate: string; toDate: string; reason: string }) =>
+    request<any>("/api/leaves", {
+      method: "POST",
+      body: JSON.stringify(data),
     }),
 };

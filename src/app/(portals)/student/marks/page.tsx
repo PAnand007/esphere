@@ -3,87 +3,82 @@
 import React, { useState, useEffect } from "react";
 import { studentApi } from "@/lib/api";
 
-const SUBJECT_MARKS: Record<
-  string,
-  Array<{ name: string; max: number; obt: number; pct: string }>
-> = {
-  CS301: [
-    { name: "Assignment 1", max: 10, obt: 8, pct: "80%" },
-    { name: "Assignment 2", max: 10, obt: 9, pct: "90%" },
-    { name: "Sessional Test 1", max: 20, obt: 16, pct: "80%" },
-    { name: "Sessional Test 2", max: 20, obt: 15, pct: "75%" },
-    { name: "Attendance Weightage", max: 10, obt: 8, pct: "80%" },
-  ],
-  CS302: [
-    { name: "Assignment 1", max: 10, obt: 9, pct: "90%" },
-    { name: "Assignment 2", max: 10, obt: 8, pct: "80%" },
-    { name: "Sessional Test 1", max: 20, obt: 17, pct: "85%" },
-    { name: "Sessional Test 2", max: 20, obt: 18, pct: "90%" },
-    { name: "Attendance Weightage", max: 10, obt: 9, pct: "90%" },
-  ],
-  CS303: [
-    { name: "Assignment 1", max: 10, obt: 7, pct: "70%" },
-    { name: "Assignment 2", max: 10, obt: 8, pct: "80%" },
-    { name: "Sessional Test 1", max: 20, obt: 14, pct: "70%" },
-    { name: "Sessional Test 2", max: 20, obt: 16, pct: "80%" },
-    { name: "Attendance Weightage", max: 10, obt: 8, pct: "80%" },
-  ],
-  CS304: [
-    { name: "Assignment 1", max: 10, obt: 8, pct: "80%" },
-    { name: "Assignment 2", max: 10, obt: 7, pct: "70%" },
-    { name: "Sessional Test 1", max: 20, obt: 15, pct: "75%" },
-    { name: "Sessional Test 2", max: 20, obt: 17, pct: "85%" },
-    { name: "Attendance Weightage", max: 10, obt: 8, pct: "80%" },
-  ],
-  CS305: [
-    { name: "Assignment 1", max: 10, obt: 9, pct: "90%" },
-    { name: "Assignment 2", max: 10, obt: 9, pct: "90%" },
-    { name: "Sessional Test 1", max: 20, obt: 18, pct: "90%" },
-    { name: "Sessional Test 2", max: 20, obt: 16, pct: "80%" },
-    { name: "Attendance Weightage", max: 10, obt: 9, pct: "90%" },
-  ],
-};
+interface MarkComponentRow {
+  name: string;
+  max: number;
+  obt: number;
+  pct: string;
+}
+
+interface SubjectOption {
+  code: string;
+  name: string;
+}
 
 export default function MarksPage() {
-  const [selectedSubject, setSelectedSubject] = useState("CS301");
-  const [apiComponents, setApiComponents] = useState<typeof SUBJECT_MARKS["CS301"] | null>(null);
+  const [selectedSubject, setSelectedSubject] = useState("");
+  const [subjects, setSubjects] = useState<SubjectOption[]>([]);
+  const [marksBySubject, setMarksBySubject] = useState<Record<string, MarkComponentRow[]>>({});
+  const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
     async function loadMarks() {
       try {
-        const data = await studentApi.getInternalMarks();
-        if (data && Array.isArray(data) && data.length > 0) {
-          setApiComponents(
-            data.map((m: any) => {
-              const obtained = m.obtainedMarks ?? m.marksObtained ?? 0;
-              const max = m.maxMarks || 20;
-              return {
-                name: m.component || "Internal Component",
-                max: max,
-                obt: obtained,
-                pct: `${Math.round((obtained / max) * 100)}%`,
-              };
-            })
-          );
+        const [subsData, marksData] = await Promise.all([
+          studentApi.getSubjects().catch(() => []),
+          studentApi.getInternalMarks(),
+        ]);
+
+        const grouped: Record<string, MarkComponentRow[]> = {};
+        const subMap = new Map<string, string>();
+
+        if (Array.isArray(subsData)) {
+          for (const s of subsData) {
+            if (s.subjectCode) subMap.set(s.subjectCode, s.subjectName || s.subjectCode);
+          }
+        }
+
+        if (Array.isArray(marksData)) {
+          for (const m of marksData) {
+            const code = m.subject?.subjectCode || "GENERAL";
+            const name = m.subject?.subjectName || code;
+            if (!subMap.has(code)) subMap.set(code, name);
+            const obtained = m.obtainedMarks ?? m.marksObtained ?? 0;
+            const max = m.maxMarks || 20;
+            if (!grouped[code]) grouped[code] = [];
+            grouped[code].push({
+              name: m.component || "Internal Component",
+              max,
+              obt: obtained,
+              pct: `${Math.round((obtained / max) * 100)}%`,
+            });
+          }
+        }
+
+        const options = Array.from(subMap.entries()).map(([code, name]) => ({ code, name }));
+        setSubjects(options);
+        setMarksBySubject(grouped);
+        if (options.length > 0) {
+          setSelectedSubject((prev) => prev || options[0].code);
         }
       } catch {
+      } finally {
+        setLoaded(true);
       }
     }
     loadMarks();
   }, []);
 
-  const components = selectedSubject === "CS301" && apiComponents
-    ? apiComponents
-    : SUBJECT_MARKS[selectedSubject] || SUBJECT_MARKS.CS301;
+  const components = selectedSubject ? marksBySubject[selectedSubject] || [] : [];
   const totalMax = components.reduce((acc, c) => acc + c.max, 0);
   const totalObtained = components.reduce((acc, c) => acc + c.obt, 0);
   const totalPct = totalMax > 0 ? ((totalObtained / totalMax) * 100).toFixed(1) : "0.0";
 
   return (
     <div className="space-y-6">
-      <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-xs flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+      <div className="bg-white p-6 rounded border border-[#D9D4CA] flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
+          <h1 className="text-xl sm:text-2xl font-bold text-[#141B24] tracking-tight">
             Internal Marks Assessment
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 mt-1">
@@ -94,21 +89,25 @@ export default function MarksPage() {
           <select
             value={selectedSubject}
             onChange={(e) => setSelectedSubject(e.target.value)}
-            className="text-xs bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-slate-800 font-semibold cursor-pointer"
+            className="text-xs bg-[#F9F8F5] border border-slate-300 rounded px-3 py-2 text-slate-800 font-semibold cursor-pointer"
           >
-            <option value="CS301">Data Structures & Algorithms (CS301)</option>
-            <option value="CS302">Operating Systems (CS302)</option>
-            <option value="CS303">DBMS (CS303)</option>
-            <option value="CS304">Computer Networks (CS304)</option>
-            <option value="CS305">Software Engineering (CS305)</option>
+            {subjects.length === 0 ? (
+              <option value="">{loaded ? "No subjects found" : "Loading..."}</option>
+            ) : (
+              subjects.map((sub) => (
+                <option key={sub.code} value={sub.code}>
+                  {sub.name} ({sub.code})
+                </option>
+              ))
+            )}
           </select>
         </div>
       </div>
 
-      <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
+      <div className="bg-white rounded border border-[#D9D4CA] overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-slate-100/70 border-b border-slate-200 text-slate-600 font-bold uppercase tracking-wider text-[11px]">
+            <thead className="bg-slate-100/70 border-b border-[#D9D4CA] text-slate-600 font-bold uppercase tracking-wider text-[11px]">
               <tr>
                 <th className="py-3.5 px-4">Evaluation Component</th>
                 <th className="py-3.5 px-4 text-center">Maximum Marks</th>
@@ -117,20 +116,30 @@ export default function MarksPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {components.map((c) => (
-                <tr key={c.name} className="hover:bg-slate-50/80 transition-colors">
-                  <td className="py-3 px-4 font-bold text-slate-900">{c.name}</td>
-                  <td className="py-3 px-4 text-center text-slate-500 font-mono">{c.max}</td>
-                  <td className="py-3 px-4 text-center font-bold text-blue-700 font-mono">{c.obt}</td>
-                  <td className="py-3 px-4 text-center font-semibold text-slate-700">{c.pct}</td>
+              {components.length === 0 ? (
+                <tr>
+                  <td colSpan={4} className="py-8 text-center text-slate-400">
+                    {loaded ? "No internal marks uploaded for this subject yet." : "Loading internal marks..."}
+                  </td>
                 </tr>
-              ))}
-              <tr className="bg-blue-50/50 font-bold text-slate-900 border-t-2 border-slate-200">
-                <td className="py-3.5 px-4 uppercase tracking-wider">Total Score</td>
-                <td className="py-3.5 px-4 text-center font-mono">{totalMax}</td>
-                <td className="py-3.5 px-4 text-center font-mono text-blue-700 text-sm">{totalObtained}</td>
-                <td className="py-3.5 px-4 text-center text-sm font-extrabold text-blue-700">{totalPct}%</td>
-              </tr>
+              ) : (
+                <>
+                  {components.map((c) => (
+                    <tr key={c.name} className="hover:bg-[#F9F8F5]/80 transition-colors">
+                      <td className="py-3 px-4 font-bold text-[#141B24]">{c.name}</td>
+                      <td className="py-3 px-4 text-center text-slate-500 font-mono">{c.max}</td>
+                      <td className="py-3 px-4 text-center font-bold text-[#1B365D] font-mono">{c.obt}</td>
+                      <td className="py-3 px-4 text-center font-semibold text-slate-700">{c.pct}</td>
+                    </tr>
+                  ))}
+                  <tr className="bg-blue-50/50 font-bold text-[#141B24] border-t-2 border-[#D9D4CA]">
+                    <td className="py-3.5 px-4 uppercase tracking-wider">Total Score</td>
+                    <td className="py-3.5 px-4 text-center font-mono">{totalMax}</td>
+                    <td className="py-3.5 px-4 text-center font-mono text-[#1B365D] text-sm">{totalObtained}</td>
+                    <td className="py-3.5 px-4 text-center text-sm font-extrabold text-[#1B365D]">{totalPct}%</td>
+                  </tr>
+                </>
+              )}
             </tbody>
           </table>
         </div>
@@ -138,4 +147,3 @@ export default function MarksPage() {
     </div>
   );
 }
-

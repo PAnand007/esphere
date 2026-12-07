@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { ShieldCheckIcon } from "@/components/Icons";
-import { facultyApi, readLocal, writeLocal } from "@/lib/api";
+import { facultyApi } from "@/lib/api";
 
 interface StudentAttendanceRecord {
   id: number;
@@ -11,27 +11,53 @@ interface StudentAttendanceRecord {
   status: "PRESENT" | "ABSENT" | "LEAVE";
 }
 
-const DEFAULT_ROSTER: StudentAttendanceRecord[] = [
-  { id: 1, rollNo: "21CS1001", name: "Aarav Patel", status: "PRESENT" },
-  { id: 2, rollNo: "21CS1002", name: "Ananya Iyer", status: "PRESENT" },
-  { id: 3, rollNo: "21CS1005", name: "Rahul Sharma", status: "PRESENT" },
-  { id: 4, rollNo: "21CS1008", name: "Rohan Gupta", status: "ABSENT" },
-  { id: 5, rollNo: "21CS1012", name: "Sneha Reddy", status: "PRESENT" },
-  { id: 6, rollNo: "21CS1015", name: "Vikram Malhotra", status: "LEAVE" },
-];
+interface SubjectOption {
+  subjectId: number;
+  subjectCode: string;
+  subjectName: string;
+}
 
 export default function FacultyAttendancePage() {
-  const [subject, setSubject] = useState("CS302");
+  const [subjects, setSubjects] = useState<SubjectOption[]>([]);
+  const [subjectId, setSubjectId] = useState<number>(0);
   const [date, setDate] = useState("2026-11-01");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
-  const [roster, setRoster] = useState<StudentAttendanceRecord[]>(DEFAULT_ROSTER);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [roster, setRoster] = useState<StudentAttendanceRecord[]>([]);
+  const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
-    const saved = readLocal<Record<string, StudentAttendanceRecord[]>>("edusphere_faculty_attendance", {});
-    const key = `${subject}_${date}`;
-    Promise.resolve().then(() => setRoster(saved[key] || DEFAULT_ROSTER));
-  }, [subject, date]);
+    async function loadLive() {
+      try {
+        const [studentsData, subjectsData] = await Promise.all([
+          facultyApi.getStudents(),
+          facultyApi.getSubjects(),
+        ]);
+        if (Array.isArray(studentsData)) {
+          setRoster(
+            studentsData.map((s: any) => ({
+              id: s.studentId,
+              rollNo: s.rollNo,
+              name: s.user?.name || s.rollNo,
+              status: "PRESENT",
+            }))
+          );
+        }
+        if (Array.isArray(subjectsData)) {
+          setSubjects(subjectsData);
+          if (subjectsData.length > 0) {
+            setSubjectId((prev) => prev || subjectsData[0].subjectId);
+          }
+        }
+      } catch (err: unknown) {
+        setErrorMsg(err instanceof Error ? err.message : "Failed to load students/subjects.");
+      } finally {
+        setLoaded(true);
+      }
+    }
+    loadLive();
+  }, []);
 
   const toggleStatus = (id: number, newStatus: "PRESENT" | "ABSENT" | "LEAVE") => {
     setRoster((prev) =>
@@ -45,40 +71,41 @@ export default function FacultyAttendancePage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!subjectId || roster.length === 0) return;
     setIsSubmitting(true);
     setSuccessMsg(null);
+    setErrorMsg(null);
 
     try {
       await facultyApi.markAttendance({
-        subjectId: subject === "CS302" ? 2 : 1,
-        date: date,
-        records: roster.map((r) => ({
+        subjectId,
+        date,
+        entries: roster.map((r) => ({
           studentId: r.id,
           status: r.status,
         })),
       });
-    } catch {
-    } finally {
-      const saved = readLocal<Record<string, StudentAttendanceRecord[]>>("edusphere_faculty_attendance", {});
-      saved[`${subject}_${date}`] = roster;
-      writeLocal("edusphere_faculty_attendance", saved);
-      setIsSubmitting(false);
       const presentCount = roster.filter((r) => r.status === "PRESENT").length;
+      const selectedSub = subjects.find((s) => s.subjectId === subjectId);
       setSuccessMsg(
-        `Attendance recorded successfully for ${subject} on ${date}. (${presentCount}/${roster.length} Present)`
+        `Attendance recorded successfully for ${selectedSub?.subjectCode || subjectId} on ${date}. (${presentCount}/${roster.length} Present)`
       );
+    } catch (err: unknown) {
+      setErrorMsg(err instanceof Error ? err.message : "Failed to save attendance.");
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
   return (
     <div className="space-y-6">
-      <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-xs flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+      <div className="bg-white p-6 rounded border border-[#D9D4CA] flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
+          <h1 className="text-xl sm:text-2xl font-bold text-[#141B24] tracking-tight">
             Class Attendance Marking
           </h1>
-          <p className="text-xs sm:text-sm text-slate-500 mt-1">
-            Endpoint: <code className="bg-slate-100 text-blue-700 px-1 py-0.5 rounded font-mono text-xs">POST /api/faculty/attendance/mark</code>
+          <p className="text-xs sm:text-sm text-slate-600 mt-1">
+            Daily lecture and laboratory attendance register
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -93,24 +120,36 @@ export default function FacultyAttendancePage() {
       </div>
 
       {successMsg && (
-        <div className="p-4 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl text-xs font-medium flex items-center gap-2">
+        <div className="p-4 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded text-xs font-medium flex items-center gap-2">
           <ShieldCheckIcon className="w-4 h-4 text-emerald-600 shrink-0" />
           <span>{successMsg}</span>
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
-        <div className="p-4 bg-slate-50 border-b border-slate-200 grid grid-cols-1 sm:grid-cols-3 gap-3">
+      {errorMsg && (
+        <div className="p-4 bg-rose-50 border border-rose-200 text-rose-800 rounded text-xs font-medium">
+          {errorMsg}
+        </div>
+      )}
+
+      <form onSubmit={handleSubmit} className="bg-white rounded border border-[#D9D4CA] overflow-hidden">
+        <div className="p-4 bg-[#F9F8F5] border-b border-[#D9D4CA] grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
             <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">Select Subject</label>
             <select
-              value={subject}
-              onChange={(e) => setSubject(e.target.value)}
-              className="w-full text-xs bg-white border border-slate-300 rounded-lg px-3 py-2 text-slate-900 font-semibold focus:outline-hidden focus:ring-2 focus:ring-blue-600"
+              value={subjectId}
+              onChange={(e) => setSubjectId(Number(e.target.value))}
+              className="w-full text-xs bg-white border border-slate-300 rounded px-3 py-2 text-[#141B24] font-semibold focus:outline-hidden focus:ring-2 focus:ring-[#1B365D]"
             >
-              <option value="CS302">Operating Systems (CS302) &bull; 3rd Year CSE</option>
-              <option value="CS301">Data Structures (CS301) &bull; 3rd Year CSE</option>
-              <option value="CS303P">DBMS Practical Lab (CS303P) &bull; Lab 3</option>
+              {subjects.length === 0 ? (
+                <option value={0}>{loaded ? "No subjects configured" : "Loading subjects..."}</option>
+              ) : (
+                subjects.map((sub) => (
+                  <option key={sub.subjectId} value={sub.subjectId}>
+                    {sub.subjectName} ({sub.subjectCode})
+                  </option>
+                ))
+              )}
             </select>
           </div>
 
@@ -120,15 +159,15 @@ export default function FacultyAttendancePage() {
               type="date"
               value={date}
               onChange={(e) => setDate(e.target.value)}
-              className="w-full text-xs bg-white border border-slate-300 rounded-lg px-3 py-2 text-slate-900 font-semibold focus:outline-hidden focus:ring-2 focus:ring-blue-600"
+              className="w-full text-xs bg-white border border-slate-300 rounded px-3 py-2 text-[#141B24] font-semibold focus:outline-hidden focus:ring-2 focus:ring-[#1B365D]"
             />
           </div>
 
           <div className="flex items-end">
             <button
               type="submit"
-              disabled={isSubmitting}
-              className="w-full py-2 px-4 bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold rounded-lg shadow-xs transition disabled:opacity-60 cursor-pointer"
+              disabled={isSubmitting || roster.length === 0 || !subjectId}
+              className="w-full py-2 px-4 bg-[#1B365D] hover:bg-[#142947] text-white text-xs font-bold rounded transition disabled:opacity-60 cursor-pointer"
             >
               {isSubmitting ? "Submitting..." : "Save & Sync Attendance"}
             </button>
@@ -137,7 +176,7 @@ export default function FacultyAttendancePage() {
 
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-slate-100/70 border-b border-slate-200 text-slate-600 font-bold uppercase tracking-wider text-[11px]">
+            <thead className="bg-slate-100/70 border-b border-[#D9D4CA] text-slate-600 font-bold uppercase tracking-wider text-[11px]">
               <tr>
                 <th className="py-3 px-4">Roll Number</th>
                 <th className="py-3 px-4">Student Name</th>
@@ -145,34 +184,42 @@ export default function FacultyAttendancePage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {roster.map((s) => (
-                <tr key={s.id} className="hover:bg-slate-50/80 transition-colors">
-                  <td className="py-3 px-4 font-mono font-bold text-blue-700">{s.rollNo}</td>
-                  <td className="py-3 px-4 font-medium text-slate-900">{s.name}</td>
-                  <td className="py-3 px-4">
-                    <div className="flex items-center justify-center gap-1">
-                      {(["PRESENT", "ABSENT", "LEAVE"] as const).map((st) => (
-                        <button
-                          key={st}
-                          type="button"
-                          onClick={() => toggleStatus(s.id, st)}
-                          className={`px-3 py-1 rounded-md text-[11px] font-bold transition-all cursor-pointer ${
-                            s.status === st
-                              ? st === "PRESENT"
-                                ? "bg-emerald-600 text-white shadow-2xs"
-                                : st === "ABSENT"
-                                ? "bg-red-600 text-white shadow-2xs"
-                                : "bg-amber-500 text-white shadow-2xs"
-                              : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-                          }`}
-                        >
-                          {st}
-                        </button>
-                      ))}
-                    </div>
+              {roster.length === 0 ? (
+                <tr>
+                  <td colSpan={3} className="py-8 text-center text-slate-400">
+                    {loaded ? "No enrolled students found." : "Loading student roster..."}
                   </td>
                 </tr>
-              ))}
+              ) : (
+                roster.map((s) => (
+                  <tr key={s.id} className="hover:bg-[#F9F8F5]/80 transition-colors">
+                    <td className="py-3 px-4 font-mono font-bold text-[#1B365D]">{s.rollNo}</td>
+                    <td className="py-3 px-4 font-medium text-[#141B24]">{s.name}</td>
+                    <td className="py-3 px-4">
+                      <div className="flex items-center justify-center gap-1">
+                        {(["PRESENT", "ABSENT", "LEAVE"] as const).map((st) => (
+                          <button
+                            key={st}
+                            type="button"
+                            onClick={() => toggleStatus(s.id, st)}
+                            className={`px-3 py-1 rounded-md text-[11px] font-bold cursor-pointer ${
+                              s.status === st
+                                ? st === "PRESENT"
+                                  ? "bg-emerald-600 text-white"
+                                  : st === "ABSENT"
+                                  ? "bg-red-600 text-white"
+                                  : "bg-amber-500 text-white"
+                                : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                            }`}
+                          >
+                            {st}
+                          </button>
+                        ))}
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>
@@ -180,4 +227,3 @@ export default function FacultyAttendancePage() {
     </div>
   );
 }
-

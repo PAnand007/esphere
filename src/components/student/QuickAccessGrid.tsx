@@ -2,59 +2,40 @@
 
 import React from "react";
 import Link from "next/link";
-import {
-  CalendarIcon,
-  ClipboardDocumentListIcon,
-  DocumentCheckIcon,
-  CreditCardIcon,
-  IdentificationIcon,
-  BellIcon,
-} from "@/components/Icons";
 
 export function QuickAccessGrid() {
-  const quickAccessItems = [
-    { title: "Attendance", desc: "Subject-wise records", icon: CalendarIcon, href: "/student/attendance" },
-    { title: "Internal Marks", desc: "Tests & assignments", icon: ClipboardDocumentListIcon, href: "/student/marks" },
-    { title: "Exam Timetable", desc: "Mid & End Sem dates", icon: DocumentCheckIcon, href: "/student/exams" },
-    { title: "Notices", desc: "Campus announcements", icon: BellIcon, href: "/student/notices" },
-    { title: "Fee Receipts", desc: "Pay & view receipts", icon: CreditCardIcon, href: "/student/fees" },
-    { title: "Digital ID Card", desc: "Barcode & details", icon: IdentificationIcon, href: "/student/idcard" },
+  const portalSections = [
+    { title: "Subject Attendance", desc: "Lecture & practical registers", href: "/student/attendance" },
+    { title: "Internal Marks", desc: "Assignments & sessional scores", href: "/student/marks" },
+    { title: "Exam Schedule", desc: "Mid-term & final hall seating", href: "/student/exams" },
+    { title: "Fee Installments", desc: "Challan payments & PDF receipts", href: "/student/fees" },
+    { title: "Campus Circulars", desc: "Departmental & exam notices", href: "/student/notices" },
+    { title: "Student ID Card", desc: "Registrar identity credentials", href: "/student/idcard" },
   ];
 
   return (
-    <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-xs">
-      <div className="mb-4">
-        <h2 className="text-base font-bold text-slate-900">
-          Quick Access Modules
+    <div className="erp-panel p-5 sm:p-6">
+      <div className="mb-4 pb-3 border-b border-[#ECE9E2]">
+        <h2 className="text-sm font-bold text-[#141B24] uppercase tracking-wide">
+          Student Portal Directory
         </h2>
-        <p className="text-xs text-slate-500">
-          Frequently accessed academic tools and student resources
-        </p>
       </div>
 
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-        {quickAccessItems.map((item) => {
-          const Icon = item.icon;
-          return (
-            <Link
-              key={item.title}
-              href={item.href}
-              className="p-4 rounded-lg border border-slate-200 bg-slate-50 hover:bg-white hover:border-blue-600 hover:shadow-xs transition flex flex-col items-center text-center group cursor-pointer"
-            >
-              <div className="w-10 h-10 rounded-lg bg-blue-50 text-blue-700 border border-blue-200 flex items-center justify-center group-hover:bg-blue-600 group-hover:text-white transition">
-                <Icon className="w-5 h-5" />
-              </div>
-              <span className="text-xs font-bold text-slate-900 mt-2.5">
-                {item.title}
-              </span>
-              <span className="text-[10px] text-slate-500 mt-0.5">
-                {item.desc}
-              </span>
-            </Link>
-          );
-        })}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+        {portalSections.map((item) => (
+          <Link
+            key={item.title}
+            href={item.href}
+            className="p-3.5 rounded-sm border border-[#D9D4CA] bg-[#F9F8F5] hover:bg-white hover:border-[#1B365D] flex items-center justify-between gap-2"
+          >
+            <div>
+              <div className="text-xs font-bold text-[#141B24]">{item.title}</div>
+              <div className="text-[11px] text-slate-600 mt-0.5">{item.desc}</div>
+            </div>
+            <span className="text-[11px] font-semibold text-[#1B365D] shrink-0">Open</span>
+          </Link>
+        ))}
       </div>
     </div>
   );
 }
-

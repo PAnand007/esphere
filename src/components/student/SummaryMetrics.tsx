@@ -4,23 +4,29 @@ import React, { useState, useEffect } from "react";
 import { studentApi } from "@/lib/api";
 
 export function SummaryMetrics() {
-  const [metrics, setMetrics] = useState({
-    attendance: "82%",
-    marks: "78%",
-    backlogs: "02",
-    pendingFee: "₹ 5,250",
-  });
+  const [metrics, setMetrics] = useState<{
+    attendance: string;
+    marks: string;
+    backlogs: string;
+    pendingFee: string;
+    attOk: boolean;
+    hasDue: boolean;
+  } | null>(null);
 
   useEffect(() => {
     async function loadDashboard() {
       try {
         const data = await studentApi.getDashboard();
         if (data) {
+          const att = data.overallAttendancePct ?? 0;
+          const due = data.pendingFeeAmount ?? 0;
           setMetrics({
-            attendance: data.overallAttendancePct ? `${data.overallAttendancePct}%` : "82%",
-            marks: data.internalMarksPct ? `${data.internalMarksPct}%` : "78%",
-            backlogs: data.activeBacklogsCount !== undefined ? String(data.activeBacklogsCount).padStart(2, "0") : "02",
-            pendingFee: data.pendingFeeAmount ? `₹ ${data.pendingFeeAmount.toLocaleString("en-IN")}` : "₹ 5,250",
+            attendance: `${att}%`,
+            marks: `${data.internalMarksPct ?? 0}%`,
+            backlogs: String(data.activeBacklogsCount ?? 0).padStart(2, "0"),
+            pendingFee: `₹ ${due.toLocaleString("en-IN")}`,
+            attOk: att >= 75,
+            hasDue: due > 0,
           });
         }
       } catch {
@@ -31,56 +37,46 @@ export function SummaryMetrics() {
 
   const summaryCards = [
     {
-      title: "Attendance Overall",
-      value: metrics.attendance,
-      subtitle: "Theory 78% • Practical 86%",
-      badge: "Above 75% Required",
-      badgeColor: "bg-emerald-100 text-emerald-800 border-emerald-200",
+      title: "Attendance Aggregate",
+      value: metrics ? metrics.attendance : "—",
+      subtitle: metrics && !metrics.attOk ? "Below 75% exam eligibility minimum" : "Theory & lab lectures combined",
+      warn: Boolean(metrics && !metrics.attOk),
     },
     {
-      title: "Internal Marks",
-      value: metrics.marks,
-      subtitle: "Avg 39/50 across 5 subjects",
-      badge: "Distinction Track",
-      badgeColor: "bg-blue-100 text-blue-800 border-blue-200",
+      title: "Internal Assessment",
+      value: metrics ? metrics.marks : "—",
+      subtitle: "Weighted CIE & assignments aggregate",
+      warn: false,
     },
     {
-      title: "Active Backlogs",
-      value: metrics.backlogs,
-      subtitle: "CS201 (Math), CS204 (Circuits)",
-      badge: "Exam Reg Open",
-      badgeColor: "bg-amber-100 text-amber-800 border-amber-200",
+      title: "Uncleared Backlogs",
+      value: metrics ? metrics.backlogs : "—",
+      subtitle: "Subjects registered for repeat exam",
+      warn: Boolean(metrics && Number(metrics.backlogs) > 0),
     },
     {
-      title: "Pending Fee Due",
-      value: metrics.pendingFee,
-      subtitle: "3rd Installment due 30 Nov",
-      badge: "Pay Online Available",
-      badgeColor: "bg-red-100 text-red-800 border-red-200",
+      title: "Outstanding Fee Due",
+      value: metrics ? metrics.pendingFee : "—",
+      subtitle: metrics && metrics.hasDue ? "Current semester installment balance" : "All scheduled dues cleared",
+      warn: Boolean(metrics && metrics.hasDue),
     },
   ];
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 border border-[#D9D4CA] rounded bg-white divide-y sm:divide-y-0 sm:divide-x divide-[#D9D4CA]">
       {summaryCards.map((card) => (
-        <div
-          key={card.title}
-          className="bg-white p-5 rounded-xl border border-slate-200 shadow-xs hover:border-slate-300 transition"
-        >
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-              {card.title}
-            </span>
-            <span
-              className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${card.badgeColor}`}
-            >
-              {card.badge}
-            </span>
+        <div key={card.title} className="p-5">
+          <div className="text-[11px] font-semibold text-slate-600 uppercase tracking-wider">
+            {card.title}
           </div>
-          <div className="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-2">
+          <div className="text-2xl sm:text-3xl font-bold text-[#141B24] mt-1.5 font-mono">
             {card.value}
           </div>
-          <div className="text-xs text-slate-500 mt-1 font-medium">
+          <div
+            className={`text-xs mt-1.5 ${
+              card.warn ? "text-amber-800 font-semibold" : "text-slate-500"
+            }`}
+          >
             {card.subtitle}
           </div>
         </div>
@@ -88,4 +84,3 @@ export function SummaryMetrics() {
     </div>
   );
 }
-
