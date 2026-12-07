@@ -41,7 +41,15 @@ export default function AdminDashboardPage() {
     databaseConnected: boolean;
     databaseLatencyMs: number;
     pool: { backend: string; poolSize: number; maxConnections: number };
-    cache: { provider: string; entryCount: number; hits: number; misses: number; hitRatePercent: number };
+    cache: {
+      provider: string;
+      entryCount: number;
+      usedMemoryBytes?: number;
+      maxMemoryBytes?: number;
+      hits: number;
+      misses: number;
+      hitRatePercent: number;
+    };
     emailProvider: string;
     brevoConfigured: boolean;
     requireEmailVerification: boolean;
@@ -330,6 +338,11 @@ export default function AdminDashboardPage() {
               </div>
               <div className="text-[11px] text-slate-600 mt-1">
                 Entries: {systemStatus.cache.entryCount} &bull; Hits: {systemStatus.cache.hits} ({systemStatus.cache.hitRatePercent}%)
+                {typeof systemStatus.cache.usedMemoryBytes === "number" && (
+                  <>
+                    {" "}&bull; RAM: {(systemStatus.cache.usedMemoryBytes / 1024).toFixed(1)} KB
+                  </>
+                )}
               </div>
             </div>
 

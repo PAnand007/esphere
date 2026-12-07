@@ -3,7 +3,7 @@
 import React, { useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { AuthLayout } from "@/components/AuthLayout";
-import { authApi, isNetworkError } from "@/lib/api";
+import { API_BASE_URL, authApi, isNetworkError } from "@/lib/api";
 
 const subscribeSearch = () => () => {};
 const getSearchClient = () => window.location.search;
@@ -72,7 +72,7 @@ export default function VerifyEmailPage() {
       setStatusMsg(res.message);
     } catch (err: unknown) {
       if (isNetworkError(err)) {
-        setErrorMsg("Cannot connect to backend server at http://localhost:8080.");
+        setErrorMsg(`Cannot connect to backend server at ${API_BASE_URL}.`);
       } else {
         setErrorMsg(
           err instanceof Error ? err.message : "Email verification failed."

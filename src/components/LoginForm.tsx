@@ -4,7 +4,7 @@ import React, { useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { UserRole } from "@/types/auth";
-import { authApi, isNetworkError, setAuthToken } from "@/lib/api";
+import { API_BASE_URL, authApi, isNetworkError, setAuthToken } from "@/lib/api";
 
 const subscribeSearch = () => () => {};
 const getSearchClient = () => window.location.search;
@@ -151,7 +151,7 @@ export function LoginForm() {
       router.push(`/${targetRole}`);
     } catch (err: unknown) {
       if (isNetworkError(err)) {
-        setErrorMsg("Cannot connect to backend server at http://localhost:8080.");
+        setErrorMsg(`Cannot connect to backend server at ${API_BASE_URL}.`);
         return;
       }
       const message =
