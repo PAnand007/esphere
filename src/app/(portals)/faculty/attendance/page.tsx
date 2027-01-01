@@ -1,8 +1,8 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { ShieldCheckIcon } from "@/components/Icons";
 import { facultyApi } from "@/lib/api";
+import { StatusBanner } from "@/components/ui/StatusBanner";
 
 interface StudentAttendanceRecord {
   id: number;
@@ -20,7 +20,7 @@ interface SubjectOption {
 export default function FacultyAttendancePage() {
   const [subjects, setSubjects] = useState<SubjectOption[]>([]);
   const [subjectId, setSubjectId] = useState<number>(0);
-  const [date, setDate] = useState("2026-11-01");
+  const [date, setDate] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -34,6 +34,7 @@ export default function FacultyAttendancePage() {
           facultyApi.getStudents(),
           facultyApi.getSubjects(),
         ]);
+        setDate((prev) => prev || new Date().toISOString().slice(0, 10));
         if (Array.isArray(studentsData)) {
           setRoster(
             studentsData.map((s: any) => ({
@@ -51,15 +52,22 @@ export default function FacultyAttendancePage() {
           }
         }
       } catch (err: unknown) {
-        setErrorMsg(err instanceof Error ? err.message : "Failed to load students/subjects.");
+        setErrorMsg(
+          err instanceof Error
+            ? err.message
+            : "Could not load student roster or subjects."
+        );
       } finally {
         setLoaded(true);
       }
     }
-    loadLive();
+    void loadLive();
   }, []);
 
-  const toggleStatus = (id: number, newStatus: "PRESENT" | "ABSENT" | "LEAVE") => {
+  const toggleStatus = (
+    id: number,
+    newStatus: "PRESENT" | "ABSENT" | "LEAVE"
+  ) => {
     setRoster((prev) =>
       prev.map((s) => (s.id === id ? { ...s, status: newStatus } : s))
     );
@@ -88,10 +96,12 @@ export default function FacultyAttendancePage() {
       const presentCount = roster.filter((r) => r.status === "PRESENT").length;
       const selectedSub = subjects.find((s) => s.subjectId === subjectId);
       setSuccessMsg(
-        `Attendance recorded successfully for ${selectedSub?.subjectCode || subjectId} on ${date}. (${presentCount}/${roster.length} Present)`
+        `Saved attendance for ${selectedSub?.subjectCode || subjectId} on ${date} (${presentCount}/${roster.length} present).`
       );
     } catch (err: unknown) {
-      setErrorMsg(err instanceof Error ? err.message : "Failed to save attendance.");
+      setErrorMsg(
+        err instanceof Error ? err.message : "Could not save attendance."
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -99,50 +109,48 @@ export default function FacultyAttendancePage() {
 
   return (
     <div className="space-y-6">
-      <div className="bg-white p-6 rounded border border-[#D9D4CA] flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+      <div className="erp-panel p-5 sm:p-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold text-[#141B24] tracking-tight">
-            Class Attendance Marking
+          <h1 className="text-xl sm:text-2xl font-bold text-ink tracking-tight">
+            Class Attendance Register
           </h1>
-          <p className="text-xs sm:text-sm text-slate-600 mt-1">
-            Daily lecture and laboratory attendance register
+          <p className="text-xs sm:text-sm text-ink-muted mt-1">
+            Record lecture and laboratory attendance for enrolled students
           </p>
         </div>
         <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={() => handleMarkAll("PRESENT")}
-            className="text-xs font-semibold px-3 py-1.5 bg-emerald-50 text-emerald-800 border border-emerald-200 rounded-md hover:bg-emerald-100 cursor-pointer"
+            className="erp-btn-secondary px-3 py-1.5 text-xs font-semibold text-ok"
           >
             Mark All Present
           </button>
         </div>
       </div>
 
-      {successMsg && (
-        <div className="p-4 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded text-xs font-medium flex items-center gap-2">
-          <ShieldCheckIcon className="w-4 h-4 text-emerald-600 shrink-0" />
-          <span>{successMsg}</span>
-        </div>
-      )}
+      {successMsg && <StatusBanner tone="ok">{successMsg}</StatusBanner>}
+      {errorMsg && <StatusBanner tone="err">{errorMsg}</StatusBanner>}
 
-      {errorMsg && (
-        <div className="p-4 bg-rose-50 border border-rose-200 text-rose-800 rounded text-xs font-medium">
-          {errorMsg}
-        </div>
-      )}
-
-      <form onSubmit={handleSubmit} className="bg-white rounded border border-[#D9D4CA] overflow-hidden">
-        <div className="p-4 bg-[#F9F8F5] border-b border-[#D9D4CA] grid grid-cols-1 sm:grid-cols-3 gap-3">
+      <form onSubmit={handleSubmit} className="erp-ledger">
+        <div className="p-4 bg-surface-muted border-b border-line grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
-            <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">Select Subject</label>
+            <label
+              htmlFor="att-subject"
+              className="block text-[11px] font-bold text-ink-muted uppercase mb-1"
+            >
+              Subject
+            </label>
             <select
+              id="att-subject"
               value={subjectId}
               onChange={(e) => setSubjectId(Number(e.target.value))}
-              className="w-full text-xs bg-white border border-slate-300 rounded px-3 py-2 text-[#141B24] font-semibold focus:outline-hidden focus:ring-2 focus:ring-[#1B365D]"
+              className="erp-input text-xs font-semibold"
             >
               {subjects.length === 0 ? (
-                <option value={0}>{loaded ? "No subjects configured" : "Loading subjects..."}</option>
+                <option value={0}>
+                  {loaded ? "No subjects configured" : "Loading subjects..."}
+                </option>
               ) : (
                 subjects.map((sub) => (
                   <option key={sub.subjectId} value={sub.subjectId}>
@@ -154,12 +162,18 @@ export default function FacultyAttendancePage() {
           </div>
 
           <div>
-            <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">Lecture Date</label>
+            <label
+              htmlFor="att-date"
+              className="block text-[11px] font-bold text-ink-muted uppercase mb-1"
+            >
+              Lecture Date
+            </label>
             <input
+              id="att-date"
               type="date"
               value={date}
               onChange={(e) => setDate(e.target.value)}
-              className="w-full text-xs bg-white border border-slate-300 rounded px-3 py-2 text-[#141B24] font-semibold focus:outline-hidden focus:ring-2 focus:ring-[#1B365D]"
+              className="erp-input text-xs font-semibold"
             />
           </div>
 
@@ -167,49 +181,58 @@ export default function FacultyAttendancePage() {
             <button
               type="submit"
               disabled={isSubmitting || roster.length === 0 || !subjectId}
-              className="w-full py-2 px-4 bg-[#1B365D] hover:bg-[#142947] text-white text-xs font-bold rounded transition disabled:opacity-60 cursor-pointer"
+              className="erp-btn-primary w-full py-2 px-4 text-xs font-bold disabled:opacity-60"
             >
-              {isSubmitting ? "Submitting..." : "Save & Sync Attendance"}
+              {isSubmitting ? "Saving..." : "Save Attendance"}
             </button>
           </div>
         </div>
 
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-slate-100/70 border-b border-[#D9D4CA] text-slate-600 font-bold uppercase tracking-wider text-[11px]">
+            <thead className="erp-table-head">
               <tr>
                 <th className="py-3 px-4">Roll Number</th>
                 <th className="py-3 px-4">Student Name</th>
-                <th className="py-3 px-4 text-center">Attendance Status</th>
+                <th className="py-3 px-4 text-center">Status</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-line-subtle">
               {roster.length === 0 ? (
                 <tr>
-                  <td colSpan={3} className="py-8 text-center text-slate-400">
-                    {loaded ? "No enrolled students found." : "Loading student roster..."}
+                  <td colSpan={3} className="py-8 text-center text-ink-muted">
+                    {loaded
+                      ? "No enrolled students found."
+                      : "Loading student roster..."}
                   </td>
                 </tr>
               ) : (
                 roster.map((s) => (
-                  <tr key={s.id} className="hover:bg-[#F9F8F5]/80 transition-colors">
-                    <td className="py-3 px-4 font-mono font-bold text-[#1B365D]">{s.rollNo}</td>
-                    <td className="py-3 px-4 font-medium text-[#141B24]">{s.name}</td>
+                  <tr key={s.id} className="hover:bg-surface-muted">
+                    <td className="py-3 px-4 font-mono font-bold text-accent">
+                      {s.rollNo}
+                    </td>
+                    <td className="py-3 px-4 font-medium text-ink">{s.name}</td>
                     <td className="py-3 px-4">
-                      <div className="flex items-center justify-center gap-1">
+                      <div
+                        className="flex items-center justify-center gap-1.5"
+                        role="group"
+                        aria-label={`Attendance status for ${s.name}`}
+                      >
                         {(["PRESENT", "ABSENT", "LEAVE"] as const).map((st) => (
                           <button
                             key={st}
                             type="button"
+                            aria-pressed={s.status === st}
                             onClick={() => toggleStatus(s.id, st)}
-                            className={`px-3 py-1 rounded-md text-[11px] font-bold cursor-pointer ${
+                            className={`px-2.5 py-1 rounded-sm border text-[11px] font-bold cursor-pointer ${
                               s.status === st
                                 ? st === "PRESENT"
-                                  ? "bg-emerald-600 text-white"
+                                  ? "bg-ok text-white border-ok"
                                   : st === "ABSENT"
-                                  ? "bg-red-600 text-white"
-                                  : "bg-amber-500 text-white"
-                                : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                                  ? "bg-err text-white border-err"
+                                  : "bg-warn text-white border-warn"
+                                : "bg-surface text-ink-muted border-line hover:bg-surface-muted hover:text-ink"
                             }`}
                           >
                             {st}

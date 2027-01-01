@@ -9,7 +9,7 @@ export default function HodLayout({
   return (
     <PortalShell
       role="hod"
-      headerTitle="Head of Department Portal"
+      headerTitle="Head of Department"
       headerSubtitle="Department of Computer Science & Engineering"
     >
       {children}

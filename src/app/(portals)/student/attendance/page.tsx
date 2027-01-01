@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { studentApi } from "@/lib/api";
+import { StatusBanner } from "@/components/ui/StatusBanner";
 
 interface AttendanceRow {
   code: string;
@@ -16,12 +17,16 @@ export default function AttendancePage() {
   const [selectedSem, setSelectedSem] = useState<string>("5");
   const [records, setRecords] = useState<AttendanceRow[]>([]);
   const [loaded, setLoaded] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
     const semNum = selectedSem === "ALL" ? undefined : Number(selectedSem);
-    studentApi
-      .getAttendance(semNum)
+    Promise.resolve()
+      .then(() => {
+        if (active) setErrorMsg(null);
+        return studentApi.getAttendance(semNum);
+      })
       .then((data) => {
         if (!active || !Array.isArray(data)) return;
         setRecords(
@@ -41,8 +46,15 @@ export default function AttendancePage() {
           })
         );
       })
-      .catch(() => {
-        if (active) setRecords([]);
+      .catch((err: unknown) => {
+        if (active) {
+          setRecords([]);
+          setErrorMsg(
+            err instanceof Error
+              ? err.message
+              : "Could not load attendance records."
+          );
+        }
       })
       .finally(() => {
         if (active) setLoaded(true);
@@ -55,7 +67,8 @@ export default function AttendancePage() {
   const aggregateLabel =
     records.length > 0
       ? `${(
-          records.reduce((sum, r) => sum + (parseFloat(r.overall) || 0), 0) / records.length
+          records.reduce((sum, r) => sum + (parseFloat(r.overall) || 0), 0) /
+          records.length
         ).toFixed(1)}%`
       : loaded
       ? "0.0%"
@@ -63,29 +76,44 @@ export default function AttendancePage() {
 
   return (
     <div className="space-y-6">
-      <div className="bg-white p-6 rounded border border-[#D9D4CA] flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+      <div className="erp-panel p-5 sm:p-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold text-[#141B24] tracking-tight">
-            Attendance Record {selectedSem === "ALL" ? "• All Semesters" : `• Semester ${selectedSem}`}
+          <h1 className="text-xl sm:text-2xl font-bold text-ink tracking-tight">
+            Attendance Record{" "}
+            {selectedSem === "ALL"
+              ? "• All Semesters"
+              : `• Semester ${selectedSem}`}
           </h1>
-          <p className="text-xs sm:text-sm text-slate-500 mt-1">
-            Subject-wise breakdown of lectures and laboratories (Minimum 75% requirement)
+          <p className="text-xs sm:text-sm text-ink-muted mt-1">
+            Lecture and laboratory totals per subject (75% exam minimum)
           </p>
         </div>
-        <div className="text-right">
-          <span className="text-xs font-semibold text-slate-500 block">Overall Aggregate</span>
-          <span className="text-2xl font-extrabold text-[#1B365D]">{aggregateLabel}</span>
+        <div className="sm:text-right">
+          <span className="text-[11px] font-semibold text-ink-muted uppercase block">
+            Overall Aggregate
+          </span>
+          <span className="text-2xl font-extrabold font-mono text-accent">
+            {aggregateLabel}
+          </span>
         </div>
       </div>
 
-      <div className="bg-white rounded border border-[#D9D4CA] overflow-hidden">
-        <div className="p-4 bg-[#F9F8F5] border-b border-[#D9D4CA] flex flex-wrap items-center justify-between gap-3">
+      {errorMsg && <StatusBanner tone="err">{errorMsg}</StatusBanner>}
+
+      <div className="erp-ledger">
+        <div className="p-4 bg-surface-muted border-b border-line flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <span className="text-xs font-bold text-slate-700">Filter Term:</span>
+            <label
+              htmlFor="att-sem-filter"
+              className="text-xs font-bold text-ink"
+            >
+              Term:
+            </label>
             <select
+              id="att-sem-filter"
               value={selectedSem}
               onChange={(e) => setSelectedSem(e.target.value)}
-              className="text-xs bg-white border border-slate-300 rounded-md px-2.5 py-1 text-slate-700 font-medium cursor-pointer"
+              className="text-xs bg-surface border border-line rounded-sm px-2.5 py-1.5 text-ink font-medium cursor-pointer"
             >
               <option value="5">Semester 5</option>
               <option value="4">Semester 4</option>
@@ -95,8 +123,10 @@ export default function AttendancePage() {
           </div>
           <button
             type="button"
-            onClick={() => void studentApi.downloadAttendancePdf().catch(() => window.print())}
-            className="text-xs font-bold text-[#1B365D] hover:text-blue-800 bg-white border border-slate-300 px-3 py-1.5 rounded-md hover:bg-[#F9F8F5] cursor-pointer transition"
+            onClick={() =>
+              void studentApi.downloadAttendancePdf().catch(() => window.print())
+            }
+            className="erp-btn-secondary px-3 py-1.5 text-xs font-bold text-accent"
           >
             Export Attendance PDF
           </button>
@@ -104,7 +134,7 @@ export default function AttendancePage() {
 
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-slate-100/70 border-b border-[#D9D4CA] text-slate-600 font-bold uppercase tracking-wider text-[11px]">
+            <thead className="erp-table-head">
               <tr>
                 <th className="py-3 px-4">Subject Code</th>
                 <th className="py-3 px-4">Subject Name</th>
@@ -114,29 +144,41 @@ export default function AttendancePage() {
                 <th className="py-3 px-4 text-center">Status</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-line-subtle">
               {records.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-8 text-center text-slate-400">
-                    {loaded ? "No attendance records for this term." : "Loading attendance records..."}
+                  <td colSpan={6} className="py-8 text-center text-ink-muted">
+                    {loaded
+                      ? "No attendance records for this term."
+                      : "Loading attendance records..."}
                   </td>
                 </tr>
               ) : (
                 records.map((row) => (
-                  <tr key={row.code} className="hover:bg-[#F9F8F5]/80 transition-colors">
-                    <td className="py-3 px-4 font-mono font-bold text-[#1B365D]">{row.code}</td>
-                    <td className="py-3 px-4 font-medium text-[#141B24]">{row.name}</td>
-                    <td className="py-3 px-4 text-center text-slate-700 font-medium">{row.theory}</td>
-                    <td className="py-3 px-4 text-center text-slate-700 font-medium">{row.practical}</td>
-                    <td className="py-3 px-4 text-center font-bold text-[#141B24]">{row.overall}</td>
+                  <tr key={row.code} className="hover:bg-surface-muted">
+                    <td className="py-3 px-4 font-mono font-bold text-accent">
+                      {row.code}
+                    </td>
+                    <td className="py-3 px-4 font-medium text-ink">
+                      {row.name}
+                    </td>
+                    <td className="py-3 px-4 text-center font-mono text-ink-muted">
+                      {row.theory}
+                    </td>
+                    <td className="py-3 px-4 text-center font-mono text-ink-muted">
+                      {row.practical}
+                    </td>
+                    <td className="py-3 px-4 text-center font-mono font-bold text-ink">
+                      {row.overall}
+                    </td>
                     <td className="py-3 px-4 text-center">
                       <span
-                        className={`font-bold px-2 py-0.5 rounded-sm border text-[10px] ${
+                        className={`erp-stamp ${
                           row.status === "Good"
-                            ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                            ? "erp-stamp-ok"
                             : row.status === "Warning"
-                            ? "bg-amber-50 text-amber-700 border-amber-200"
-                            : "bg-red-50 text-red-700 border-red-200"
+                            ? "erp-stamp-warn"
+                            : "erp-stamp-err"
                         }`}
                       >
                         {row.status}

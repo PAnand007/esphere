@@ -1,13 +1,10 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import {
-  PlusIcon,
-  CheckIcon,
-  XMarkIcon,
-  ArrowDownTrayIcon,
-} from "@/components/Icons";
+import { PlusIcon, ArrowDownTrayIcon } from "@/components/Icons";
 import { adminApi } from "@/lib/api";
+import { Modal } from "@/components/ui/Modal";
+import { StatusBanner } from "@/components/ui/StatusBanner";
 
 interface FeeDemandRecord {
   id: number;
@@ -23,13 +20,10 @@ interface FeeDemandRecord {
 
 export default function AdminFeesPage() {
   const [feeRecords, setFeeRecords] = useState<FeeDemandRecord[]>([]);
+  const [loaded, setLoaded] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [notification, setNotification] = useState<string | null>(null);
-
-  const showNotification = (msg: string) => {
-    setNotification(msg);
-    setTimeout(() => setNotification(null), 3500);
-  };
+  const [banner, setBanner] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   useEffect(() => {
     async function loadFees() {
@@ -41,20 +35,32 @@ export default function AdminFeesPage() {
               id: f.feeId,
               rollNo: f.student?.rollNo || "N/A",
               name: f.student?.user?.name || f.student?.rollNo || "Student",
-              branch: f.student?.course?.branch || f.student?.course?.courseName || "Unassigned",
+              branch:
+                f.student?.course?.branch ||
+                f.student?.course?.courseName ||
+                "Unassigned",
               totalFees: f.totalFees || 0,
               paidFees: f.paidFees || 0,
               dueFees: f.dueFees || 0,
               lastDate: f.lastDate || "-",
-              status: f.dueFees === 0 ? "PAID" : f.paidFees > 0 ? "PARTIAL" : "OVERDUE",
+              status:
+                f.dueFees === 0
+                  ? "PAID"
+                  : f.paidFees > 0
+                  ? "PARTIAL"
+                  : "OVERDUE",
             }))
           );
         }
       } catch (err: unknown) {
-        showNotification(err instanceof Error ? err.message : "Failed to load fee structures.");
+        setErrorMsg(
+          err instanceof Error ? err.message : "Could not load fee accounts."
+        );
+      } finally {
+        setLoaded(true);
       }
     }
-    loadFees();
+    void loadFees();
   }, []);
 
   const [formData, setFormData] = useState({
@@ -66,22 +72,35 @@ export default function AdminFeesPage() {
   });
 
   const handleMarkPaid = async (id: number) => {
+    setErrorMsg(null);
+    setBanner(null);
     try {
       await adminApi.clearFee(id);
       setFeeRecords((prev) =>
         prev.map((r) =>
-          r.id === id ? { ...r, paidFees: r.totalFees, dueFees: 0, status: "PAID" as const } : r
+          r.id === id
+            ? {
+                ...r,
+                paidFees: r.totalFees,
+                dueFees: 0,
+                status: "PAID" as const,
+              }
+            : r
         )
       );
-      showNotification("Marked fee account as PAID.");
+      setBanner("Marked fee account as PAID.");
     } catch (err: unknown) {
-      showNotification(err instanceof Error ? err.message : "Failed to clear fee account.");
+      setErrorMsg(
+        err instanceof Error ? err.message : "Could not settle fee account."
+      );
     }
   };
 
   const handleCreateFeeDemand = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formData.rollNo.trim() || !formData.name.trim()) return;
+    setErrorMsg(null);
+    setBanner(null);
 
     try {
       const created = await adminApi.createFeeStructure({
@@ -103,26 +122,41 @@ export default function AdminFeesPage() {
       };
       setFeeRecords((prev) => [newRecord, ...prev]);
       setIsModalOpen(false);
-      showNotification(`Fee demand of ₹ ${formData.totalFees.toLocaleString("en-IN")} generated for ${newRecord.rollNo}.`);
-      setFormData({ rollNo: "", name: "", branch: "Computer Science", totalFees: 125000, lastDate: "2026-12-15" });
+      setBanner(
+        `Created fee demand of ₹ ${formData.totalFees.toLocaleString(
+          "en-IN"
+        )} for ${newRecord.rollNo}.`
+      );
+      setFormData({
+        rollNo: "",
+        name: "",
+        branch: "Computer Science",
+        totalFees: 125000,
+        lastDate: "2026-12-15",
+      });
     } catch (err: unknown) {
-      showNotification(err instanceof Error ? err.message : "Failed to create fee demand.");
+      setErrorMsg(
+        err instanceof Error ? err.message : "Could not create fee demand."
+      );
     }
   };
 
   const totalDemand = feeRecords.reduce((acc, curr) => acc + curr.totalFees, 0);
-  const totalCollected = feeRecords.reduce((acc, curr) => acc + curr.paidFees, 0);
+  const totalCollected = feeRecords.reduce(
+    (acc, curr) => acc + curr.paidFees,
+    0
+  );
   const totalPending = feeRecords.reduce((acc, curr) => acc + curr.dueFees, 0);
 
   return (
     <div className="space-y-6">
-      <div className="bg-white p-6 rounded border border-[#D9D4CA] flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+      <div className="erp-panel p-5 sm:p-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold text-[#141B24] tracking-tight">
-            Institutional Fee Management &amp; Accounts Ledger
+          <h1 className="text-xl sm:text-2xl font-bold text-ink tracking-tight">
+            Fee Accounts &amp; Demands
           </h1>
-          <p className="text-xs sm:text-sm text-slate-600 mt-1">
-            Academic Year 2026–27 Tuition Demands &amp; Installments
+          <p className="text-xs sm:text-sm text-ink-muted mt-1">
+            Academic Year 2026–27 student fee schedules and settlements
           </p>
         </div>
 
@@ -133,12 +167,14 @@ export default function AdminFeesPage() {
               void adminApi
                 .exportFeesCsv()
                 .catch((err: unknown) =>
-                  showNotification(
-                    err instanceof Error ? err.message : "Could not export fees CSV."
+                  setErrorMsg(
+                    err instanceof Error
+                      ? err.message
+                      : "Could not export fees CSV."
                   )
                 )
             }
-            className="text-xs font-semibold px-3.5 py-2.5 border border-[#D9D4CA] bg-[#F9F8F5] text-[#141B24] rounded-sm hover:border-[#1B365D] flex items-center gap-1.5 cursor-pointer"
+            className="erp-btn-secondary text-xs font-semibold px-3.5 py-2 flex items-center gap-1.5"
           >
             <ArrowDownTrayIcon className="w-4 h-4" />
             Export CSV
@@ -146,64 +182,64 @@ export default function AdminFeesPage() {
           <button
             type="button"
             onClick={() => setIsModalOpen(true)}
-            className="text-xs font-bold px-4 py-2.5 bg-[#1B365D] text-white rounded-sm hover:bg-[#142947] transition-colors flex items-center gap-1.5 cursor-pointer"
+            className="erp-btn-primary text-xs font-bold px-4 py-2 flex items-center gap-1.5"
           >
             <PlusIcon className="w-4 h-4" />
-            Generate Fee Demand
+            Add Fee Demand
           </button>
         </div>
       </div>
 
-      {notification && (
-        <div className="p-4 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded text-xs font-semibold flex items-center gap-2">
-          <CheckIcon className="w-4 h-4 text-emerald-600" />
-          {notification}
-        </div>
-      )}
+      {banner && <StatusBanner tone="ok">{banner}</StatusBanner>}
+      {errorMsg && <StatusBanner tone="err">{errorMsg}</StatusBanner>}
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="bg-white p-5 rounded border border-[#D9D4CA]">
-          <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Total Billed Demand</span>
-          <div className="text-2xl sm:text-3xl font-extrabold text-[#141B24] mt-1.5">
-            ₹ {totalDemand.toLocaleString("en-IN")}
-          </div>
-          <span className="text-xs text-slate-500 mt-1 block">Active semester fee structures</span>
-        </div>
-
-        <div className="bg-white p-5 rounded border border-[#D9D4CA]">
-          <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Total Realized Collection</span>
-          <div className="text-2xl sm:text-3xl font-extrabold text-emerald-700 mt-1.5">
-            ₹ {totalCollected.toLocaleString("en-IN")}
-          </div>
-          <span className="text-xs text-emerald-600 mt-1 block font-medium">
-            {Math.round((totalCollected / (totalDemand || 1)) * 100)}% Realization Rate
+      <div className="grid grid-cols-1 sm:grid-cols-3 border border-line rounded-sm bg-surface divide-y sm:divide-y-0 sm:divide-x divide-line">
+        <div className="p-4">
+          <span className="text-[11px] font-semibold text-ink-muted uppercase tracking-wider">
+            Total Billed Demand
           </span>
+          <div className="text-xl font-bold font-mono text-ink mt-1">
+            {loaded ? `₹ ${totalDemand.toLocaleString("en-IN")}` : "—"}
+          </div>
         </div>
 
-        <div className="bg-white p-5 rounded border border-[#D9D4CA]">
-          <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Outstanding Receivables</span>
-          <div className="text-2xl sm:text-3xl font-extrabold text-rose-700 mt-1.5">
-            ₹ {totalPending.toLocaleString("en-IN")}
-          </div>
-          <span className="text-xs text-rose-600 mt-1 block font-medium">
-            Pending clearance across branches
+        <div className="p-4">
+          <span className="text-[11px] font-semibold text-ink-muted uppercase tracking-wider">
+            Collected
           </span>
+          <div className="text-xl font-bold font-mono text-ok mt-1">
+            {loaded ? `₹ ${totalCollected.toLocaleString("en-IN")}` : "—"}
+            {loaded && (
+              <span className="text-xs font-normal text-ink-muted ml-2">
+                ({Math.round((totalCollected / (totalDemand || 1)) * 100)}%)
+              </span>
+            )}
+          </div>
+        </div>
+
+        <div className="p-4">
+          <span className="text-[11px] font-semibold text-ink-muted uppercase tracking-wider">
+            Outstanding Dues
+          </span>
+          <div className="text-xl font-bold font-mono text-err mt-1">
+            {loaded ? `₹ ${totalPending.toLocaleString("en-IN")}` : "—"}
+          </div>
         </div>
       </div>
 
-      <div className="bg-white rounded border border-[#D9D4CA] overflow-hidden">
-        <div className="p-4 bg-[#F9F8F5] border-b border-[#D9D4CA] flex items-center justify-between">
-          <h2 className="text-sm font-bold text-[#141B24] tracking-wide">
-            Student Fee Account Ledgers
+      <div className="erp-ledger">
+        <div className="p-4 bg-surface-muted border-b border-line flex items-center justify-between">
+          <h2 className="text-sm font-bold text-ink tracking-wide">
+            Student Fee Ledger
           </h2>
-          <span className="text-xs text-slate-500">
-            {feeRecords.length} Student Accounts Enrolled
+          <span className="text-xs font-mono text-ink-muted">
+            {feeRecords.length} accounts
           </span>
         </div>
 
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-[#F9F8F5] text-slate-600 border-b border-[#D9D4CA] font-bold uppercase text-[10px] tracking-wider">
+            <thead className="erp-table-head">
               <tr>
                 <th className="px-4 py-3">Roll Number</th>
                 <th className="px-4 py-3">Student Name</th>
@@ -216,180 +252,229 @@ export default function AdminFeesPage() {
                 <th className="px-4 py-3 text-right">Action</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 font-medium">
-              {feeRecords.map((r) => (
-                <tr key={r.id} className="hover:bg-[#F9F8F5]/80 transition-colors">
-                  <td className="px-4 py-3 font-mono font-bold text-[#1B365D]">
-                    {r.rollNo}
-                  </td>
-                  <td className="px-4 py-3 font-bold text-[#141B24]">
-                    {r.name}
-                  </td>
-                  <td className="px-4 py-3 text-slate-600">
-                    {r.branch}
-                  </td>
-                  <td className="px-4 py-3 text-right font-mono text-slate-800">
-                    ₹ {r.totalFees.toLocaleString("en-IN")}
-                  </td>
-                  <td className="px-4 py-3 text-right font-mono text-emerald-700 font-bold">
-                    ₹ {r.paidFees.toLocaleString("en-IN")}
-                  </td>
-                  <td className="px-4 py-3 text-right font-mono text-rose-700 font-bold">
-                    ₹ {r.dueFees.toLocaleString("en-IN")}
-                  </td>
-                  <td className="px-4 py-3 text-center text-slate-600">
-                    {r.lastDate}
-                  </td>
-                  <td className="px-4 py-3 text-center">
-                    <span
-                      className={`text-[10px] font-bold px-2 py-0.5 rounded uppercase tracking-wider ${
-                        r.status === "PAID"
-                          ? "bg-emerald-100 text-emerald-800"
-                          : r.status === "PARTIAL"
-                          ? "bg-amber-100 text-amber-800"
-                          : "bg-rose-100 text-rose-800"
-                      }`}
-                    >
-                      {r.status}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3 text-right">
-                    {r.status !== "PAID" ? (
-                      <button
-                        type="button"
-                        onClick={() => handleMarkPaid(r.id)}
-                        className="text-xs font-bold text-[#1B365D] hover:text-blue-800 cursor-pointer"
-                      >
-                        Mark Paid
-                      </button>
-                    ) : (
-                      <span className="text-[11px] text-slate-400">Settled</span>
-                    )}
+            <tbody className="divide-y divide-line-subtle">
+              {feeRecords.length === 0 ? (
+                <tr>
+                  <td colSpan={9} className="py-8 text-center text-ink-muted">
+                    {loaded
+                      ? "No student fee accounts created yet."
+                      : "Loading fee accounts..."}
                   </td>
                 </tr>
-              ))}
+              ) : (
+                feeRecords.map((r) => (
+                  <tr key={r.id} className="hover:bg-surface-muted">
+                    <td className="px-4 py-3 font-mono font-bold text-accent">
+                      {r.rollNo}
+                    </td>
+                    <td className="px-4 py-3 font-bold text-ink">{r.name}</td>
+                    <td className="px-4 py-3 text-ink-muted">{r.branch}</td>
+                    <td className="px-4 py-3 text-right font-mono text-ink">
+                      ₹ {r.totalFees.toLocaleString("en-IN")}
+                    </td>
+                    <td className="px-4 py-3 text-right font-mono text-ok font-bold">
+                      ₹ {r.paidFees.toLocaleString("en-IN")}
+                    </td>
+                    <td className="px-4 py-3 text-right font-mono text-err font-bold">
+                      ₹ {r.dueFees.toLocaleString("en-IN")}
+                    </td>
+                    <td className="px-4 py-3 text-center font-mono text-ink-muted">
+                      {r.lastDate}
+                    </td>
+                    <td className="px-4 py-3 text-center">
+                      <span
+                        className={`erp-stamp ${
+                          r.status === "PAID"
+                            ? "erp-stamp-ok"
+                            : r.status === "PARTIAL"
+                            ? "erp-stamp-warn"
+                            : "erp-stamp-err"
+                        }`}
+                      >
+                        {r.status}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      {r.status !== "PAID" ? (
+                        <button
+                          type="button"
+                          onClick={() => void handleMarkPaid(r.id)}
+                          className="text-xs font-bold text-accent underline hover:no-underline cursor-pointer"
+                        >
+                          Mark Paid
+                        </button>
+                      ) : (
+                        <span className="text-[11px] font-mono text-ink-muted">
+                          Settled
+                        </span>
+                      )}
+                    </td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>
       </div>
 
-      {isModalOpen && (
-        <div className="fixed inset-0 bg-[#141B24]/45 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded border border-[#D9D4CA] max-w-md w-full overflow-hidden">
-            <div className="p-4 sm:p-5 border-b border-[#D9D4CA] flex items-center justify-between bg-[#F9F8F5]">
-              <h2 className="text-base font-bold text-[#141B24]">Generate Student Fee Demand</h2>
-              <button
-                type="button"
-                onClick={() => setIsModalOpen(false)}
-                className="text-slate-400 hover:text-slate-600 p-1 cursor-pointer"
+      <Modal
+        open={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        title="Add Student Fee Demand"
+      >
+        <form
+          onSubmit={handleCreateFeeDemand}
+          className="p-5 space-y-4 text-xs"
+        >
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label
+                htmlFor="fee-roll"
+                className="block text-[11px] font-bold text-ink-muted uppercase mb-1"
               >
-                <XMarkIcon className="w-5 h-5" />
-              </button>
+                Student Roll No
+              </label>
+              <input
+                id="fee-roll"
+                type="text"
+                required
+                placeholder="21CS1045"
+                value={formData.rollNo}
+                onChange={(e) =>
+                  setFormData({ ...formData, rollNo: e.target.value })
+                }
+                className="erp-input text-xs font-mono font-bold uppercase"
+              />
             </div>
-
-            <form onSubmit={handleCreateFeeDemand} className="p-5 space-y-4">
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">Student Roll No</label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="e.g. 21CS1045"
-                    value={formData.rollNo}
-                    onChange={(e) => setFormData({ ...formData, rollNo: e.target.value })}
-                    className="w-full text-xs font-mono font-bold uppercase bg-white border border-slate-300 rounded px-3 py-2 text-[#141B24] focus:outline-hidden focus:ring-2 focus:ring-[#1B365D]"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">Student Name</label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="e.g. Tarun Verma"
-                    value={formData.name}
-                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                    className="w-full text-xs bg-white border border-slate-300 rounded px-3 py-2 text-[#141B24] focus:outline-hidden focus:ring-2 focus:ring-[#1B365D]"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">Department</label>
-                <select
-                  value={formData.branch}
-                  onChange={(e) => setFormData({ ...formData, branch: e.target.value })}
-                  className="w-full text-xs bg-white border border-slate-300 rounded px-3 py-2 text-[#141B24] focus:outline-hidden focus:ring-2 focus:ring-[#1B365D]"
-                >
-                  <option value="Computer Science">Computer Science</option>
-                  <option value="Electronics & Comm">Electronics &amp; Comm</option>
-                  <option value="Information Technology">Information Technology</option>
-                  <option value="Mechanical Engineering">Mechanical Engineering</option>
-                </select>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">Total Fee (₹)</label>
-                  <input
-                    type="number"
-                    required
-                    min={1000}
-                    step={1000}
-                    value={formData.totalFees}
-                    onChange={(e) => setFormData({ ...formData, totalFees: Number(e.target.value) })}
-                    className="w-full text-xs font-mono font-bold bg-white border border-slate-300 rounded px-3 py-2 text-[#141B24] focus:outline-hidden focus:ring-2 focus:ring-[#1B365D]"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">Last Date</label>
-                  <input
-                    type="date"
-                    required
-                    value={formData.lastDate}
-                    onChange={(e) => setFormData({ ...formData, lastDate: e.target.value })}
-                    className="w-full text-xs bg-white border border-slate-300 rounded px-3 py-2 text-[#141B24] focus:outline-hidden focus:ring-2 focus:ring-[#1B365D]"
-                  />
-                </div>
-              </div>
-
-              <div className="p-3 bg-[#F9F8F5] border border-[#D9D4CA] rounded text-xs space-y-1">
-                <span className="font-bold text-slate-700 block text-[11px] uppercase">
-                  Installment Schedule Breakdown (Auto-Calculated)
-                </span>
-                <div className="flex justify-between text-slate-600">
-                  <span>Inst 1 (40% - Admission):</span>
-                  <span className="font-mono font-bold">₹ {Math.round(formData.totalFees * 0.4).toLocaleString("en-IN")}</span>
-                </div>
-                <div className="flex justify-between text-slate-600">
-                  <span>Inst 2 (30% - Mid-Term):</span>
-                  <span className="font-mono font-bold">₹ {Math.round(formData.totalFees * 0.3).toLocaleString("en-IN")}</span>
-                </div>
-                <div className="flex justify-between text-slate-600">
-                  <span>Inst 3 (30% - Final):</span>
-                  <span className="font-mono font-bold">₹ {Math.round(formData.totalFees * 0.3).toLocaleString("en-IN")}</span>
-                </div>
-              </div>
-
-              <div className="pt-3 border-t border-[#D9D4CA] flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setIsModalOpen(false)}
-                  className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-2 text-xs font-bold bg-[#1B365D] text-white rounded hover:bg-[#142947] cursor-pointer"
-                >
-                  Confirm &amp; Issue Demand
-                </button>
-              </div>
-            </form>
+            <div>
+              <label
+                htmlFor="fee-name"
+                className="block text-[11px] font-bold text-ink-muted uppercase mb-1"
+              >
+                Student Name
+              </label>
+              <input
+                id="fee-name"
+                type="text"
+                required
+                placeholder="Tarun Verma"
+                value={formData.name}
+                onChange={(e) =>
+                  setFormData({ ...formData, name: e.target.value })
+                }
+                className="erp-input text-xs"
+              />
+            </div>
           </div>
-        </div>
-      )}
+
+          <div>
+            <label
+              htmlFor="fee-branch"
+              className="block text-[11px] font-bold text-ink-muted uppercase mb-1"
+            >
+              Department
+            </label>
+            <select
+              id="fee-branch"
+              value={formData.branch}
+              onChange={(e) =>
+                setFormData({ ...formData, branch: e.target.value })
+              }
+              className="erp-input text-xs"
+            >
+              <option value="Computer Science">Computer Science</option>
+              <option value="Electronics & Comm">Electronics &amp; Comm</option>
+              <option value="Information Technology">
+                Information Technology
+              </option>
+              <option value="Mechanical Engineering">
+                Mechanical Engineering
+              </option>
+            </select>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label
+                htmlFor="fee-amt"
+                className="block text-[11px] font-bold text-ink-muted uppercase mb-1"
+              >
+                Total Fee (₹)
+              </label>
+              <input
+                id="fee-amt"
+                type="number"
+                required
+                min={1000}
+                step={1000}
+                value={formData.totalFees}
+                onChange={(e) =>
+                  setFormData({
+                    ...formData,
+                    totalFees: Number(e.target.value),
+                  })
+                }
+                className="erp-input text-xs font-mono font-bold"
+              />
+            </div>
+            <div>
+              <label
+                htmlFor="fee-date"
+                className="block text-[11px] font-bold text-ink-muted uppercase mb-1"
+              >
+                Due Date
+              </label>
+              <input
+                id="fee-date"
+                type="date"
+                required
+                value={formData.lastDate}
+                onChange={(e) =>
+                  setFormData({ ...formData, lastDate: e.target.value })
+                }
+                className="erp-input text-xs"
+              />
+            </div>
+          </div>
+
+          <div className="p-3 erp-panel-muted space-y-1">
+            <span className="font-bold text-ink block text-[11px] uppercase">
+              Installment Split
+            </span>
+            <div className="flex justify-between text-ink-muted">
+              <span>Installment 1 (40%):</span>
+              <span className="font-mono font-bold text-ink">
+                ₹ {Math.round(formData.totalFees * 0.4).toLocaleString("en-IN")}
+              </span>
+            </div>
+            <div className="flex justify-between text-ink-muted">
+              <span>Installment 2 (30%):</span>
+              <span className="font-mono font-bold text-ink">
+                ₹ {Math.round(formData.totalFees * 0.3).toLocaleString("en-IN")}
+              </span>
+            </div>
+            <div className="flex justify-between text-ink-muted">
+              <span>Installment 3 (30%):</span>
+              <span className="font-mono font-bold text-ink">
+                ₹ {Math.round(formData.totalFees * 0.3).toLocaleString("en-IN")}
+              </span>
+            </div>
+          </div>
+
+          <div className="pt-3 border-t border-line flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setIsModalOpen(false)}
+              className="erp-btn-secondary px-4 py-2 font-semibold"
+            >
+              Cancel
+            </button>
+            <button type="submit" className="erp-btn-primary px-4 py-2 font-bold">
+              Save Fee Demand
+            </button>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 }
-

@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { studentApi } from "@/lib/api";
+import { StatusBanner } from "@/components/ui/StatusBanner";
 
 interface StudentNoticeRow {
   id: number;
@@ -15,6 +16,7 @@ interface StudentNoticeRow {
 export default function NoticesPage() {
   const [notices, setNotices] = useState<StudentNoticeRow[]>([]);
   const [loaded, setLoaded] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   useEffect(() => {
     async function loadNotices() {
@@ -25,56 +27,72 @@ export default function NoticesPage() {
             data.map((n: any) => ({
               id: n.noticeId,
               title: n.title,
-              date: n.createdAt ? new Date(n.createdAt).toLocaleDateString() : "Recent",
-              category: n.category || (n.targetRole === "STUDENT" ? "Academic" : "Official"),
+              date: n.createdAt
+                ? new Date(n.createdAt).toLocaleDateString()
+                : "Recent",
+              category:
+                n.category ||
+                (n.targetRole === "STUDENT" ? "Academic" : "Official"),
               desc: n.description || "",
               urgent: Boolean(n.urgent),
             }))
           );
         }
-      } catch {
+      } catch (err: unknown) {
+        setErrorMsg(
+          err instanceof Error ? err.message : "Could not load notices."
+        );
       } finally {
         setLoaded(true);
       }
     }
-    loadNotices();
+    void loadNotices();
   }, []);
 
   return (
     <div className="space-y-6">
-      <div className="bg-white p-6 rounded border border-[#D9D4CA]">
-        <h1 className="text-xl sm:text-2xl font-bold text-[#141B24] tracking-tight">
-          Campus Circulars &amp; Official Notices
+      <div className="erp-panel p-5 sm:p-6">
+        <h1 className="text-xl sm:text-2xl font-bold text-ink tracking-tight">
+          Campus Notices
         </h1>
-        <p className="text-xs sm:text-sm text-slate-500 mt-1">
-          Stay updated with administrative and academic announcements
+        <p className="text-xs sm:text-sm text-ink-muted mt-1">
+          Official circulars from the Registrar and academic departments
         </p>
       </div>
 
-      <div className="space-y-3">
+      {errorMsg && <StatusBanner tone="err">{errorMsg}</StatusBanner>}
+
+      <div className="erp-ledger divide-y divide-line-subtle">
         {notices.length === 0 ? (
-          <div className="bg-white p-8 rounded border border-[#D9D4CA] text-center text-xs text-slate-400">
-            {loaded ? "No notices published yet." : "Loading notices..."}
+          <div className="p-8 text-center text-xs text-ink-muted">
+            {loaded ? "No notices published." : "Loading notices..."}
           </div>
         ) : (
           notices.map((n) => (
-            <div key={n.id} className="bg-white p-5 rounded border border-[#D9D4CA] hover:border-blue-400 transition">
+            <article
+              key={n.id}
+              className={`p-5 ${
+                n.urgent ? "border-l-4 border-l-err bg-surface-muted/40" : ""
+              }`}
+            >
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <span className="text-[10px] font-bold text-[#1B365D] bg-blue-50 border border-blue-200 px-2.5 py-0.5 rounded-sm uppercase tracking-wider">
+                  <span className="erp-stamp erp-stamp-accent">
                     {n.category}
                   </span>
                   {n.urgent && (
-                    <span className="text-[10px] font-bold text-rose-700 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-sm uppercase tracking-wider">
-                      Urgent
-                    </span>
+                    <span className="erp-stamp erp-stamp-err">Urgent</span>
                   )}
                 </div>
-                <span className="text-xs text-slate-400 font-medium font-mono">{n.date}</span>
+                <span className="text-xs text-ink-muted font-mono">
+                  {n.date}
+                </span>
               </div>
-              <h2 className="text-sm font-bold text-[#141B24] mt-2">{n.title}</h2>
-              <p className="text-xs text-slate-600 mt-1 leading-relaxed">{n.desc}</p>
-            </div>
+              <h2 className="text-sm font-bold text-ink mt-2">{n.title}</h2>
+              <p className="text-xs text-ink-muted mt-1 leading-relaxed">
+                {n.desc}
+              </p>
+            </article>
           ))
         )}
       </div>

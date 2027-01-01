@@ -1,15 +1,10 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import {
-  BellIcon,
-  PlusIcon,
-  TrashIcon,
-  CheckIcon,
-  CalendarIcon,
-  XMarkIcon,
-} from "@/components/Icons";
+import { BellIcon, PlusIcon, TrashIcon, CalendarIcon } from "@/components/Icons";
 import { adminApi } from "@/lib/api";
+import { Modal } from "@/components/ui/Modal";
+import { StatusBanner } from "@/components/ui/StatusBanner";
 
 interface AdminNoticeItem {
   id: number;
@@ -23,9 +18,11 @@ interface AdminNoticeItem {
 
 export default function AdminNoticesPage() {
   const [notices, setNotices] = useState<AdminNoticeItem[]>([]);
+  const [loaded, setLoaded] = useState(false);
   const [filterRole, setFilterRole] = useState<string>("ALL");
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [notification, setNotification] = useState<string | null>(null);
+  const [banner, setBanner] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const [formData, setFormData] = useState({
     title: "",
@@ -33,11 +30,6 @@ export default function AdminNoticesPage() {
     targetRole: "ALL" as AdminNoticeItem["targetRole"],
     urgent: false,
   });
-
-  const showNotification = (msg: string) => {
-    setNotification(msg);
-    setTimeout(() => setNotification(null), 3500);
-  };
 
   useEffect(() => {
     async function loadNotices() {
@@ -51,21 +43,29 @@ export default function AdminNoticesPage() {
               description: n.description || "",
               targetRole: n.targetRole || "ALL",
               createdBy: n.createdBy || "Central Admin",
-              createdAt: n.createdAt ? new Date(n.createdAt).toLocaleDateString() : "Today",
+              createdAt: n.createdAt
+                ? new Date(n.createdAt).toLocaleDateString()
+                : "Today",
               urgent: Boolean(n.urgent),
             }))
           );
         }
       } catch (err: unknown) {
-        showNotification(err instanceof Error ? err.message : "Failed to load notices.");
+        setErrorMsg(
+          err instanceof Error ? err.message : "Could not load notices."
+        );
+      } finally {
+        setLoaded(true);
       }
     }
-    loadNotices();
+    void loadNotices();
   }, []);
 
   const handleBroadcast = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formData.title.trim() || !formData.description.trim()) return;
+    setErrorMsg(null);
+    setBanner(null);
 
     try {
       const createdNotice = await adminApi.createNotice({
@@ -85,22 +85,39 @@ export default function AdminNoticesPage() {
       };
       setNotices((prev) => [newNotice, ...prev]);
       setIsModalOpen(false);
-      showNotification(`Campus notice broadcasted to ${formData.targetRole === "ALL" ? "Entire Campus" : formData.targetRole + "S"}.`);
-      setFormData({ title: "", description: "", targetRole: "ALL", urgent: false });
+      setBanner(
+        `Published notice to ${
+          formData.targetRole === "ALL"
+            ? "All Users"
+            : `${formData.targetRole}S`
+        }.`
+      );
+      setFormData({
+        title: "",
+        description: "",
+        targetRole: "ALL",
+        urgent: false,
+      });
     } catch (err: unknown) {
-      showNotification(err instanceof Error ? err.message : "Failed to broadcast notice.");
+      setErrorMsg(
+        err instanceof Error ? err.message : "Could not publish notice."
+      );
     }
   };
 
   const handleDelete = async (id: number, title: string) => {
     if (!window.confirm(`Delete circular "${title}"?`)) return;
+    setErrorMsg(null);
+    setBanner(null);
 
     try {
       await adminApi.deleteNotice(id);
       setNotices((prev) => prev.filter((n) => n.id !== id));
-      showNotification(`Notice removed from broadcast feed.`);
+      setBanner("Removed notice.");
     } catch (err: unknown) {
-      showNotification(err instanceof Error ? err.message : "Failed to delete notice.");
+      setErrorMsg(
+        err instanceof Error ? err.message : "Could not delete notice."
+      );
     }
   };
 
@@ -111,209 +128,222 @@ export default function AdminNoticesPage() {
 
   return (
     <div className="space-y-6">
-      <div className="bg-white p-6 rounded border border-[#D9D4CA] flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+      <div className="erp-panel p-5 sm:p-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold text-[#141B24] tracking-tight">
-            Campus Broadcast &amp; Official Notices
+          <h1 className="text-xl sm:text-2xl font-bold text-ink tracking-tight">
+            Campus Notices
           </h1>
-          <p className="text-xs sm:text-sm text-slate-600 mt-1">
-            Circulars published to student and faculty portals
+          <p className="text-xs sm:text-sm text-ink-muted mt-1">
+            Publish official notices to student and faculty portals
           </p>
         </div>
 
         <button
           type="button"
           onClick={() => setIsModalOpen(true)}
-          className="text-xs font-bold px-4 py-2.5 bg-[#1B365D] text-white rounded hover:bg-[#142947] transition-colors flex items-center gap-1.5 cursor-pointer"
+          className="erp-btn-primary text-xs font-bold px-4 py-2 flex items-center gap-1.5"
         >
           <PlusIcon className="w-4 h-4" />
-          Broadcast New Notice
+          Publish Notice
         </button>
       </div>
 
-      {notification && (
-        <div className="p-4 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded text-xs font-semibold flex items-center gap-2">
-          <CheckIcon className="w-4 h-4 text-emerald-600" />
-          {notification}
-        </div>
-      )}
+      {banner && <StatusBanner tone="ok">{banner}</StatusBanner>}
+      {errorMsg && <StatusBanner tone="err">{errorMsg}</StatusBanner>}
 
-      <div className="flex items-center gap-2 border-b border-[#D9D4CA] pb-2">
+      <div
+        className="flex items-center gap-2 border-b border-line pb-2"
+        role="group"
+        aria-label="Filter notices by audience"
+      >
         {[
-          { label: "All Broadcasts", val: "ALL" },
-          { label: "Student Announcements", val: "STUDENT" },
-          { label: "Faculty Circulars", val: "FACULTY" },
+          { label: "All", val: "ALL" },
+          { label: "Students", val: "STUDENT" },
+          { label: "Faculty", val: "FACULTY" },
         ].map((tab) => (
           <button
             key={tab.val}
             type="button"
+            aria-pressed={filterRole === tab.val}
             onClick={() => setFilterRole(tab.val)}
-            className={`text-xs font-bold px-3 py-1.5 rounded border transition-colors cursor-pointer ${filterRole === tab.val
-              ? "bg-[#1B365D] text-white border-[#1B365D]"
-              : "bg-white text-slate-600 border-[#D9D4CA] hover:bg-[#F9F8F5]"
-              }`}
+            className={`text-xs font-bold px-3 py-1.5 rounded-sm border cursor-pointer ${
+              filterRole === tab.val
+                ? "bg-accent text-white border-accent"
+                : "bg-surface text-ink-muted border-line hover:bg-surface-muted hover:text-ink"
+            }`}
           >
             {tab.label}
           </button>
         ))}
       </div>
 
-      <div className="space-y-3">
+      <div className="erp-ledger divide-y divide-line-subtle">
         {filteredNotices.map((notice) => (
           <div
             key={notice.id}
-            className={`bg-white rounded border p-5 hover: ${notice.urgent ? "border-l-4 border-l-rose-500 border-[#D9D4CA]" : "border-[#D9D4CA]"
-              }`}
+            className={`p-5 ${notice.urgent ? "border-l-4 border-l-err" : ""}`}
           >
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div className="flex items-center gap-2 flex-wrap">
-                <span
-                  className={`text-[11px] font-bold px-2 py-0.5 rounded border uppercase tracking-wider ${notice.targetRole === "ALL"
-                    ? "bg-purple-100 text-purple-800 border-purple-200"
-                    : notice.targetRole === "STUDENT"
-                      ? "bg-blue-100 text-blue-800 border-blue-200"
-                      : "bg-indigo-100 text-indigo-800 border-indigo-200"
-                    }`}
-                >
+                <span className="erp-stamp erp-stamp-accent">
                   Audience: {notice.targetRole}
                 </span>
 
                 {notice.urgent && (
-                  <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-rose-500 text-white">
-                    Urgent Notice
-                  </span>
+                  <span className="erp-stamp erp-stamp-err">Urgent</span>
                 )}
 
-                <span className="text-xs text-slate-400 flex items-center gap-1 font-medium">
+                <span className="text-xs text-ink-muted flex items-center gap-1 font-mono">
                   <CalendarIcon className="w-3.5 h-3.5" />
                   {notice.createdAt}
                 </span>
               </div>
 
-              <span className="text-xs font-semibold text-slate-500">
-                Issued by: <span className="text-slate-800">{notice.createdBy}</span>
+              <span className="text-xs text-ink-muted">
+                Issued by:{" "}
+                <strong className="text-ink">{notice.createdBy}</strong>
               </span>
             </div>
 
-            <h2 className="text-base font-bold text-[#141B24] mt-2">
+            <h2 className="text-base font-bold text-ink mt-2">
               {notice.title}
             </h2>
 
-            <p className="text-xs text-slate-600 mt-2 leading-relaxed">
+            <p className="text-xs text-ink-muted mt-1.5 leading-relaxed">
               {notice.description}
             </p>
 
-            <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between">
-              <span className="text-xs text-slate-400">
-                Notice Reference #{notice.id}
+            <div className="mt-4 pt-3 border-t border-line-subtle flex items-center justify-between">
+              <span className="text-xs font-mono text-ink-muted">
+                Notice #{notice.id}
               </span>
 
               <button
                 type="button"
-                onClick={() => handleDelete(notice.id, notice.title)}
-                className="text-xs text-rose-600 hover:text-rose-800 font-semibold flex items-center gap-1 cursor-pointer"
+                onClick={() => void handleDelete(notice.id, notice.title)}
+                className="text-xs text-err hover:underline font-semibold flex items-center gap-1 cursor-pointer"
               >
                 <TrashIcon className="w-4 h-4" />
-                Remove Broadcast
+                Delete
               </button>
             </div>
           </div>
         ))}
 
         {filteredNotices.length === 0 && (
-          <div className="bg-white p-8 rounded border border-[#D9D4CA] text-center text-slate-500 text-xs">
-            No notices match the selected audience filter.
+          <div className="p-8 text-center text-ink-muted text-xs">
+            {loaded
+              ? "No notices match this filter."
+              : "Loading campus notices..."}
           </div>
         )}
       </div>
 
-      {isModalOpen && (
-        <div className="fixed inset-0 bg-[#141B24]/45 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded border border-[#D9D4CA] max-w-lg w-full overflow-hidden">
-            <div className="p-4 sm:p-5 border-b border-[#D9D4CA] flex items-center justify-between bg-[#F9F8F5]">
-              <h2 className="text-base font-bold text-[#141B24]">Broadcast Campus Notice</h2>
-              <button
-                type="button"
-                onClick={() => setIsModalOpen(false)}
-                className="text-slate-400 hover:text-slate-600 p-1 cursor-pointer"
+      <Modal
+        open={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        title="Publish Campus Notice"
+        maxWidthClass="max-w-lg"
+      >
+        <form onSubmit={handleBroadcast} className="p-5 space-y-4 text-xs">
+          <div>
+            <label
+              htmlFor="adm-notice-title"
+              className="block text-[11px] font-bold text-ink-muted uppercase mb-1"
+            >
+              Title
+            </label>
+            <input
+              id="adm-notice-title"
+              type="text"
+              required
+              placeholder="Schedule for Mid-Term Examination 2026"
+              value={formData.title}
+              onChange={(e) =>
+                setFormData({ ...formData, title: e.target.value })
+              }
+              className="erp-input text-xs font-bold"
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label
+                htmlFor="adm-notice-aud"
+                className="block text-[11px] font-bold text-ink-muted uppercase mb-1"
               >
-                <XMarkIcon className="w-5 h-5" />
-              </button>
+                Audience
+              </label>
+              <select
+                id="adm-notice-aud"
+                value={formData.targetRole}
+                onChange={(e) =>
+                  setFormData({
+                    ...formData,
+                    targetRole: e.target.value as AdminNoticeItem["targetRole"],
+                  })
+                }
+                className="erp-input text-xs"
+              >
+                <option value="ALL">All Campus Users</option>
+                <option value="STUDENT">Students</option>
+                <option value="FACULTY">Faculty &amp; Staff</option>
+              </select>
             </div>
 
-            <form onSubmit={handleBroadcast} className="p-5 space-y-4">
-              <div>
-                <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">Notice Title</label>
+            <div className="flex items-center pt-5">
+              <label className="flex items-center gap-2 cursor-pointer text-xs font-semibold text-ink">
                 <input
-                  type="text"
-                  required
-                  placeholder="e.g. Schedule for Mid-Term Examination 2026"
-                  value={formData.title}
-                  onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                  className="w-full text-xs font-bold bg-white border border-slate-300 rounded px-3 py-2 text-[#141B24] focus:outline-hidden focus:ring-2 focus:ring-[#1B365D]"
+                  type="checkbox"
+                  checked={formData.urgent}
+                  onChange={(e) =>
+                    setFormData({ ...formData, urgent: e.target.checked })
+                  }
+                  className="w-4 h-4 accent-accent"
                 />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">Target Audience</label>
-                  <select
-                    value={formData.targetRole}
-                    onChange={(e) => setFormData({ ...formData, targetRole: e.target.value as AdminNoticeItem["targetRole"] })}
-                    className="w-full text-xs bg-white border border-slate-300 rounded px-3 py-2 text-[#141B24] focus:outline-hidden focus:ring-2 focus:ring-[#1B365D]"
-                  >
-                    <option value="ALL">Entire Campus (All Users)</option>
-                    <option value="STUDENT">Students Only</option>
-                    <option value="FACULTY">Faculty &amp; Staff Only</option>
-                  </select>
-                </div>
-
-                <div className="flex items-center pt-5">
-                  <label className="flex items-center gap-2 cursor-pointer text-xs font-semibold text-slate-700">
-                    <input
-                      type="checkbox"
-                      checked={formData.urgent}
-                      onChange={(e) => setFormData({ ...formData, urgent: e.target.checked })}
-                      className="w-4 h-4 rounded text-[#1B365D] border-slate-300 focus:ring-blue-500"
-                    />
-                    Mark as Urgent Notice
-                  </label>
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">Notice Content</label>
-                <textarea
-                  required
-                  rows={4}
-                  placeholder="Enter complete notice announcement details..."
-                  value={formData.description}
-                  onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                  className="w-full text-xs bg-white border border-slate-300 rounded px-3 py-2 text-[#141B24] focus:outline-hidden focus:ring-2 focus:ring-[#1B365D] leading-relaxed"
-                />
-              </div>
-
-              <div className="pt-3 border-t border-[#D9D4CA] flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setIsModalOpen(false)}
-                  className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-2 text-xs font-bold bg-[#1B365D] text-white rounded hover:bg-[#142947] cursor-pointer flex items-center gap-1.5"
-                >
-                  <BellIcon className="w-4 h-4" />
-                  Publish Circular
-                </button>
-              </div>
-            </form>
+                Mark as Urgent
+              </label>
+            </div>
           </div>
-        </div>
-      )}
+
+          <div>
+            <label
+              htmlFor="adm-notice-body"
+              className="block text-[11px] font-bold text-ink-muted uppercase mb-1"
+            >
+              Message
+            </label>
+            <textarea
+              id="adm-notice-body"
+              required
+              rows={4}
+              placeholder="Enter notice text..."
+              value={formData.description}
+              onChange={(e) =>
+                setFormData({ ...formData, description: e.target.value })
+              }
+              className="erp-input text-xs leading-relaxed"
+            />
+          </div>
+
+          <div className="pt-3 border-t border-line flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setIsModalOpen(false)}
+              className="erp-btn-secondary px-4 py-2 font-semibold"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              className="erp-btn-primary px-4 py-2 font-bold flex items-center gap-1.5"
+            >
+              <BellIcon className="w-4 h-4" />
+              Publish Notice
+            </button>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 }
-

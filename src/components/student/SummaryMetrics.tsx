@@ -12,6 +12,7 @@ export function SummaryMetrics() {
     attOk: boolean;
     hasDue: boolean;
   } | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   useEffect(() => {
     async function loadDashboard() {
@@ -29,52 +30,69 @@ export function SummaryMetrics() {
             hasDue: due > 0,
           });
         }
-      } catch {
+      } catch (err: unknown) {
+        setErrorMsg(
+          err instanceof Error
+            ? err.message
+            : "Could not load student summary."
+        );
       }
     }
-    loadDashboard();
+    void loadDashboard();
   }, []);
+
+  if (errorMsg) {
+    return (
+      <div role="alert" className="p-3.5 erp-stamp-err rounded-sm text-xs font-semibold">
+        {errorMsg}
+      </div>
+    );
+  }
 
   const summaryCards = [
     {
       title: "Attendance Aggregate",
       value: metrics ? metrics.attendance : "—",
-      subtitle: metrics && !metrics.attOk ? "Below 75% exam eligibility minimum" : "Theory & lab lectures combined",
+      subtitle:
+        metrics && !metrics.attOk
+          ? "Below 75% exam minimum"
+          : "Theory and lab lectures",
       warn: Boolean(metrics && !metrics.attOk),
     },
     {
-      title: "Internal Assessment",
+      title: "Internal Marks",
       value: metrics ? metrics.marks : "—",
-      subtitle: "Weighted CIE & assignments aggregate",
+      subtitle: "Continuous internal evaluation",
       warn: false,
     },
     {
-      title: "Uncleared Backlogs",
+      title: "Active Backlogs",
       value: metrics ? metrics.backlogs : "—",
-      subtitle: "Subjects registered for repeat exam",
+      subtitle: "Subjects due for repeat exam",
       warn: Boolean(metrics && Number(metrics.backlogs) > 0),
     },
     {
       title: "Outstanding Fee Due",
       value: metrics ? metrics.pendingFee : "—",
-      subtitle: metrics && metrics.hasDue ? "Current semester installment balance" : "All scheduled dues cleared",
+      subtitle:
+        metrics && metrics.hasDue ? "Pending fee balance" : "All dues settled",
       warn: Boolean(metrics && metrics.hasDue),
     },
   ];
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 border border-[#D9D4CA] rounded bg-white divide-y sm:divide-y-0 sm:divide-x divide-[#D9D4CA]">
+    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 border border-line rounded-sm bg-surface divide-y sm:divide-y-0 sm:divide-x divide-line">
       {summaryCards.map((card) => (
         <div key={card.title} className="p-5">
-          <div className="text-[11px] font-semibold text-slate-600 uppercase tracking-wider">
+          <div className="text-[11px] font-semibold text-ink-muted uppercase tracking-wider">
             {card.title}
           </div>
-          <div className="text-2xl sm:text-3xl font-bold text-[#141B24] mt-1.5 font-mono">
+          <div className="text-2xl font-bold text-ink mt-1.5 font-mono">
             {card.value}
           </div>
           <div
             className={`text-xs mt-1.5 ${
-              card.warn ? "text-amber-800 font-semibold" : "text-slate-500"
+              card.warn ? "text-warn font-semibold" : "text-ink-muted"
             }`}
           >
             {card.subtitle}

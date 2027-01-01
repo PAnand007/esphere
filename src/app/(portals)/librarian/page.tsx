@@ -1,13 +1,10 @@
 "use client";
 
 import React, { useState, useEffect, useCallback } from "react";
-import {
-  MagnifyingGlassIcon,
-  PlusIcon,
-  XMarkIcon,
-  CheckIcon,
-} from "@/components/Icons";
+import { MagnifyingGlassIcon, PlusIcon } from "@/components/Icons";
 import { libraryApi, BookLoanRecord } from "@/lib/api";
+import { Modal } from "@/components/ui/Modal";
+import { StatusBanner } from "@/components/ui/StatusBanner";
 
 interface BookRecord {
   isbn: string;
@@ -46,7 +43,9 @@ export default function LibrarianDashboardPage() {
       if (catRes && Array.isArray(catRes.books)) setCatalog(catRes.books);
       setLoans(Array.isArray(loanRes) ? loanRes : []);
     } catch (err: unknown) {
-      setErrorMsg(err instanceof Error ? err.message : "Failed to load library catalog.");
+      setErrorMsg(
+        err instanceof Error ? err.message : "Could not load library catalog."
+      );
     } finally {
       setLoaded(true);
     }
@@ -63,7 +62,9 @@ export default function LibrarianDashboardPage() {
       await loadLibraryData();
       setBanner(`Returned copy for ISBN ${isbn}.`);
     } catch (err: unknown) {
-      setErrorMsg(err instanceof Error ? err.message : "Circulation update failed.");
+      setErrorMsg(
+        err instanceof Error ? err.message : "Could not return book copy."
+      );
     }
   };
 
@@ -77,11 +78,17 @@ export default function LibrarianDashboardPage() {
         dueDate: issueForm.dueDate.trim() || undefined,
       });
       await loadLibraryData();
-      setBanner(`Issued "${issuingBook.title}" to ${issueForm.borrower.trim() || "Walk-in Member"}.`);
+      setBanner(
+        `Issued "${issuingBook.title}" to ${
+          issueForm.borrower.trim() || "Walk-in Member"
+        }.`
+      );
       setIssuingBook(null);
       setIssueForm({ borrower: "", dueDate: "" });
     } catch (err: unknown) {
-      setErrorMsg(err instanceof Error ? err.message : "Could not issue book copy.");
+      setErrorMsg(
+        err instanceof Error ? err.message : "Could not issue book copy."
+      );
     }
   };
 
@@ -92,7 +99,7 @@ export default function LibrarianDashboardPage() {
       await loadLibraryData();
       setBanner(
         returned.fineAmount > 0
-          ? `Loan #${loanId} returned with Rs ${returned.fineAmount} fine.`
+          ? `Loan #${loanId} returned with ₹ ${returned.fineAmount} fine.`
           : `Loan #${loanId} marked returned.`
       );
     } catch (err: unknown) {
@@ -115,21 +122,49 @@ export default function LibrarianDashboardPage() {
       });
       setCatalog((prev) => [created, ...prev]);
       setModalOpen(false);
-      setForm({ isbn: "", title: "", author: "", department: "Computer Science", copies: 10 });
+      setForm({
+        isbn: "",
+        title: "",
+        author: "",
+        department: "Computer Science",
+        copies: 10,
+      });
       setBanner(`Added "${created.title}" to catalog.`);
     } catch (err: unknown) {
-      setErrorMsg(err instanceof Error ? err.message : "Failed to add book.");
+      setErrorMsg(err instanceof Error ? err.message : "Could not add book.");
     }
   };
 
   const totalPhysicalCopies = catalog.reduce((s, b) => s + b.totalCopies, 0);
-  const activeLoans = catalog.reduce((s, b) => s + (b.totalCopies - b.availableCopies), 0);
+  const availableCopies = catalog.reduce((s, b) => s + b.availableCopies, 0);
+  const activeLoanCount = loans.filter((l) => l.status !== "RETURNED").length;
+  const overdueCount = loans.filter((l) => l.status === "OVERDUE").length;
 
   const libraryStats = [
-    { label: "Total Catalog Copies", val: loaded ? totalPhysicalCopies.toLocaleString("en-IN") : "—", sub: `${catalog.length} unique titles`, color: "text-[#1B365D]" },
-    { label: "Active Book Loans", val: loaded ? String(activeLoans) : "—", sub: "Students & faculty checkouts", color: "text-indigo-700" },
-    { label: "Available Copies", val: loaded ? String(totalPhysicalCopies - activeLoans) : "—", sub: "Ready for issue", color: "text-rose-700" },
-    { label: "IEEE / ACM Digital Access", val: "Active", sub: "Institutional subscription", color: "text-emerald-700" },
+    {
+      label: "Catalog Titles",
+      val: loaded ? String(catalog.length) : "—",
+      sub: "Registered ISBN entries",
+      tone: "text-ink",
+    },
+    {
+      label: "Total Copies",
+      val: loaded ? totalPhysicalCopies.toLocaleString("en-IN") : "—",
+      sub: "All physical copies",
+      tone: "text-accent",
+    },
+    {
+      label: "Available Copies",
+      val: loaded ? String(availableCopies) : "—",
+      sub: "On shelf for issue",
+      tone: "text-ok",
+    },
+    {
+      label: "Active Loans",
+      val: loaded ? String(activeLoanCount) : "—",
+      sub: loaded ? `${overdueCount} overdue` : "Checking register",
+      tone: overdueCount > 0 ? "text-err" : "text-ink",
+    },
   ];
 
   const filteredCatalog = catalog.filter(
@@ -141,75 +176,65 @@ export default function LibrarianDashboardPage() {
 
   return (
     <div className="space-y-6">
-      <div className="bg-white p-6 rounded border border-[#D9D4CA] flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+      <div className="erp-panel p-5 sm:p-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold text-[#141B24] tracking-tight">
-            Central Library Circulation Desk
+          <h1 className="text-xl sm:text-2xl font-bold text-ink tracking-tight">
+            Library Catalog &amp; Circulation
           </h1>
-          <p className="text-xs sm:text-sm text-slate-600 mt-1">
-            Catalog Inventory, Issue Register &amp; OPAC Operations
+          <p className="text-xs sm:text-sm text-ink-muted mt-1">
+            Book inventory, issue register, and loan returns
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
-          <span className="text-xs font-semibold px-3 py-1.5 bg-slate-100 text-slate-700 rounded border border-[#D9D4CA]">
-            Library Open: 08:00 AM - 11:00 PM
-          </span>
-          <button
-            type="button"
-            onClick={() => setModalOpen(true)}
-            className="text-xs font-bold px-3 py-1.5 bg-[#1B365D] text-white rounded hover:bg-[#142947] flex items-center gap-1 cursor-pointer"
-          >
-            <PlusIcon className="w-4 h-4" />
-            Add Book
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={() => setModalOpen(true)}
+          className="erp-btn-primary text-xs font-bold px-3.5 py-2 flex items-center gap-1.5"
+        >
+          <PlusIcon className="w-4 h-4" />
+          Add Book
+        </button>
       </div>
 
-      {banner && (
-        <div className="p-4 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded text-xs font-semibold flex items-center gap-2">
-          <CheckIcon className="w-4 h-4 text-emerald-600 shrink-0" />
-          <span>{banner}</span>
-        </div>
-      )}
+      {banner && <StatusBanner tone="ok">{banner}</StatusBanner>}
+      {errorMsg && <StatusBanner tone="err">{errorMsg}</StatusBanner>}
 
-      {errorMsg && (
-        <div className="p-4 bg-rose-50 border border-rose-200 text-rose-800 rounded text-xs font-semibold">
-          {errorMsg}
-        </div>
-      )}
-
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 border border-line rounded-sm bg-surface divide-y sm:divide-y-0 sm:divide-x divide-line">
         {libraryStats.map((st) => (
-          <div key={st.label} className="bg-white p-5 rounded border border-[#D9D4CA]">
-            <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">{st.label}</span>
-            <div className={`text-2xl sm:text-3xl font-extrabold mt-1.5 ${st.color}`}>{st.val}</div>
-            <span className="text-[11px] text-slate-500 mt-1 block">{st.sub}</span>
+          <div key={st.label} className="p-5">
+            <span className="text-[11px] font-semibold text-ink-muted uppercase tracking-wider">
+              {st.label}
+            </span>
+            <div className={`text-2xl font-bold font-mono mt-1.5 ${st.tone}`}>
+              {st.val}
+            </div>
+            <span className="text-xs text-ink-muted mt-1.5 block">
+              {st.sub}
+            </span>
           </div>
         ))}
       </div>
 
-      <div className="bg-white rounded border border-[#D9D4CA] overflow-hidden">
-        <div className="p-4 bg-[#F9F8F5] border-b border-[#D9D4CA] flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
-          <h2 className="text-sm font-bold text-[#141B24]">
-            Circulation Catalog &amp; Book Availability (OPAC)
-          </h2>
+      <div className="erp-ledger">
+        <div className="p-4 bg-surface-muted border-b border-line flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+          <h2 className="text-sm font-bold text-ink">OPAC Catalog</h2>
 
           <div className="relative w-full sm:w-72">
-            <MagnifyingGlassIcon className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+            <MagnifyingGlassIcon className="w-4 h-4 text-ink-muted absolute left-3 top-2.5" />
             <input
+              aria-label="Search library catalog"
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search ISBN, title, author..."
-              className="w-full text-xs bg-white border border-[#D9D4CA] rounded pl-9 pr-3 py-1.5 text-[#141B24] focus:outline-hidden focus:ring-2 focus:ring-[#1B365D]"
+              className="erp-input text-xs pl-9"
             />
           </div>
         </div>
 
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-[#F9F8F5] text-slate-600 border-b border-[#D9D4CA] font-bold uppercase text-[10px] tracking-wider">
+            <thead className="erp-table-head">
               <tr>
                 <th className="px-4 py-3">ISBN</th>
                 <th className="px-4 py-3">Book Title</th>
@@ -217,32 +242,38 @@ export default function LibrarianDashboardPage() {
                 <th className="px-4 py-3">Department</th>
                 <th className="px-4 py-3 text-center">Available / Total</th>
                 <th className="px-4 py-3 text-center">Status</th>
-                <th className="px-4 py-3 text-right">Circulation</th>
+                <th className="px-4 py-3 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 font-medium">
+            <tbody className="divide-y divide-line-subtle">
               {filteredCatalog.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-8 text-center text-slate-400">
-                    {loaded ? "No books found in OPAC catalog." : "Loading library catalog..."}
+                  <td colSpan={7} className="py-8 text-center text-ink-muted">
+                    {loaded
+                      ? "No books found in catalog."
+                      : "Loading library catalog..."}
                   </td>
                 </tr>
               ) : (
                 filteredCatalog.map((bk) => (
-                  <tr key={bk.isbn} className="hover:bg-[#F9F8F5]/80 transition-colors">
-                    <td className="px-4 py-3 font-mono font-bold text-slate-500">{bk.isbn}</td>
-                    <td className="px-4 py-3 font-bold text-[#141B24]">{bk.title}</td>
-                    <td className="px-4 py-3 text-slate-600">{bk.author}</td>
-                    <td className="px-4 py-3 text-slate-500">{bk.department}</td>
-                    <td className="px-4 py-3 text-center font-mono font-bold text-slate-800">
+                  <tr key={bk.isbn} className="hover:bg-surface-muted">
+                    <td className="px-4 py-3 font-mono font-bold text-ink-muted">
+                      {bk.isbn}
+                    </td>
+                    <td className="px-4 py-3 font-bold text-ink">{bk.title}</td>
+                    <td className="px-4 py-3 text-ink-muted">{bk.author}</td>
+                    <td className="px-4 py-3 text-ink-muted">
+                      {bk.department}
+                    </td>
+                    <td className="px-4 py-3 text-center font-mono font-bold text-ink">
                       {bk.availableCopies} / {bk.totalCopies}
                     </td>
                     <td className="px-4 py-3 text-center">
                       <span
-                        className={`text-[10px] font-bold px-2 py-0.5 rounded uppercase tracking-wider ${
+                        className={`erp-stamp ${
                           bk.availableCopies > 0
-                            ? "bg-emerald-100 text-emerald-800"
-                            : "bg-rose-100 text-rose-800"
+                            ? "erp-stamp-ok"
+                            : "erp-stamp-err"
                         }`}
                       >
                         {bk.availableCopies > 0 ? "IN STOCK" : "LOANED OUT"}
@@ -257,15 +288,15 @@ export default function LibrarianDashboardPage() {
                             setIssuingBook(bk);
                             setIssueForm({ borrower: "", dueDate: "" });
                           }}
-                          className="px-2 py-1 text-[11px] font-bold bg-blue-50 text-[#1B365D] rounded-sm hover:bg-blue-100 disabled:opacity-40 cursor-pointer"
+                          className="erp-btn-primary px-2.5 py-1 text-[11px] font-bold disabled:opacity-40"
                         >
                           Issue
                         </button>
                         <button
                           type="button"
                           disabled={bk.availableCopies >= bk.totalCopies}
-                          onClick={() => handleReturnCatalogCopy(bk.isbn)}
-                          className="px-2 py-1 text-[11px] font-bold bg-slate-100 text-slate-700 rounded-sm hover:bg-slate-200 disabled:opacity-40 cursor-pointer"
+                          onClick={() => void handleReturnCatalogCopy(bk.isbn)}
+                          className="erp-btn-secondary px-2.5 py-1 text-[11px] font-bold disabled:opacity-40"
                         >
                           Return
                         </button>
@@ -279,97 +310,17 @@ export default function LibrarianDashboardPage() {
         </div>
       </div>
 
-      {modalOpen && (
-        <div className="fixed inset-0 bg-[#141B24]/45 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded border border-[#D9D4CA] max-w-md w-full overflow-hidden">
-            <div className="p-4 border-b border-[#D9D4CA] flex items-center justify-between bg-[#F9F8F5]">
-              <h2 className="text-sm font-bold text-[#141B24]">Add Book to OPAC</h2>
-              <button
-                type="button"
-                onClick={() => setModalOpen(false)}
-                className="text-slate-400 hover:text-slate-600 p-1 cursor-pointer"
-              >
-                <XMarkIcon className="w-5 h-5" />
-              </button>
-            </div>
-            <form onSubmit={handleAddBook} className="p-5 space-y-3 text-xs">
-              <div>
-                <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">ISBN</label>
-                <input
-                  type="text"
-                  required
-                  placeholder="978-0132350884"
-                  value={form.isbn}
-                  onChange={(e) => setForm({ ...form, isbn: e.target.value })}
-                  className="w-full border border-slate-300 rounded px-3 py-2 font-mono text-[#141B24]"
-                />
-              </div>
-              <div>
-                <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">Book Title</label>
-                <input
-                  type="text"
-                  required
-                  placeholder="Clean Code"
-                  value={form.title}
-                  onChange={(e) => setForm({ ...form, title: e.target.value })}
-                  className="w-full border border-slate-300 rounded px-3 py-2 text-[#141B24]"
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">Author</label>
-                  <input
-                    type="text"
-                    placeholder="Robert C. Martin"
-                    value={form.author}
-                    onChange={(e) => setForm({ ...form, author: e.target.value })}
-                    className="w-full border border-slate-300 rounded px-3 py-2 text-[#141B24]"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">Total Copies</label>
-                  <input
-                    type="number"
-                    min={1}
-                    value={form.copies}
-                    onChange={(e) => setForm({ ...form, copies: Number(e.target.value) })}
-                    className="w-full border border-slate-300 rounded px-3 py-2 font-mono text-[#141B24]"
-                  />
-                </div>
-              </div>
-              <div className="flex justify-end gap-2 pt-3 border-t border-[#D9D4CA]">
-                <button
-                  type="button"
-                  onClick={() => setModalOpen(false)}
-                  className="px-4 py-2 font-semibold text-slate-600 hover:bg-slate-100 rounded cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-2 font-bold bg-[#1B365D] text-white rounded hover:bg-[#142947] cursor-pointer"
-                >
-                  Add Book
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      <div className="bg-white rounded-sm border border-[#D9D4CA] overflow-hidden">
-        <div className="p-4 bg-[#F9F8F5] border-b border-[#D9D4CA] flex items-center justify-between">
-          <h2 className="text-sm font-bold text-[#141B24]">
-            Circulation Loan Register
-          </h2>
-          <span className="text-xs font-mono text-slate-500">
-            {loans.filter((l) => l.status !== "RETURNED").length} active loans
+      <div className="erp-ledger">
+        <div className="p-4 bg-surface-muted border-b border-line flex items-center justify-between">
+          <h2 className="text-sm font-bold text-ink">Loan Register</h2>
+          <span className="text-xs font-mono text-ink-muted">
+            {activeLoanCount} active
           </span>
         </div>
 
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-[#F9F8F5] text-slate-600 border-b border-[#D9D4CA] font-bold uppercase text-[10px] tracking-wider">
+            <thead className="erp-table-head">
               <tr>
                 <th className="px-4 py-3">Loan ID</th>
                 <th className="px-4 py-3">Book</th>
@@ -381,37 +332,45 @@ export default function LibrarianDashboardPage() {
                 <th className="px-4 py-3 text-right">Action</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 font-medium">
+            <tbody className="divide-y divide-line-subtle">
               {loans.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="py-8 text-center text-slate-500">
-                    {loaded ? "No book loans recorded." : "Loading loan register..."}
+                  <td colSpan={8} className="py-8 text-center text-ink-muted">
+                    {loaded
+                      ? "No book loans recorded."
+                      : "Loading loan register..."}
                   </td>
                 </tr>
               ) : (
                 loans.map((ln) => (
-                  <tr key={ln.loanId} className="hover:bg-[#F9F8F5]/80">
-                    <td className="px-4 py-3 font-mono font-bold text-[#1B365D]">
+                  <tr key={ln.loanId} className="hover:bg-surface-muted">
+                    <td className="px-4 py-3 font-mono font-bold text-accent">
                       #{ln.loanId}
                     </td>
                     <td className="px-4 py-3">
-                      <div className="font-bold text-[#141B24]">{ln.bookTitle}</div>
-                      <div className="text-[11px] font-mono text-slate-500">{ln.isbn}</div>
+                      <div className="font-bold text-ink">{ln.bookTitle}</div>
+                      <div className="text-[11px] font-mono text-ink-muted">
+                        {ln.isbn}
+                      </div>
                     </td>
-                    <td className="px-4 py-3 text-slate-700">{ln.borrower}</td>
-                    <td className="px-4 py-3 font-mono text-slate-600">{ln.issuedAt}</td>
-                    <td className="px-4 py-3 font-mono text-slate-700">{ln.dueDate}</td>
+                    <td className="px-4 py-3 text-ink">{ln.borrower}</td>
+                    <td className="px-4 py-3 font-mono text-ink-muted">
+                      {ln.issuedAt}
+                    </td>
+                    <td className="px-4 py-3 font-mono text-ink-muted">
+                      {ln.dueDate}
+                    </td>
                     <td className="px-4 py-3 text-right font-mono">
-                      {ln.fineAmount > 0 ? `Rs ${ln.fineAmount}` : "—"}
+                      {ln.fineAmount > 0 ? `₹ ${ln.fineAmount}` : "—"}
                     </td>
                     <td className="px-4 py-3 text-center">
                       <span
-                        className={`text-[10px] font-bold px-2 py-0.5 rounded-sm uppercase tracking-wider ${
+                        className={`erp-stamp ${
                           ln.status === "RETURNED"
-                            ? "bg-emerald-100 text-emerald-800"
+                            ? "erp-stamp-ok"
                             : ln.status === "OVERDUE"
-                            ? "bg-red-100 text-red-800"
-                            : "bg-amber-100 text-amber-800"
+                            ? "erp-stamp-err"
+                            : "erp-stamp-warn"
                         }`}
                       >
                         {ln.status}
@@ -421,13 +380,13 @@ export default function LibrarianDashboardPage() {
                       {ln.status !== "RETURNED" ? (
                         <button
                           type="button"
-                          onClick={() => handleReturnLoan(ln.loanId)}
-                          className="text-xs font-bold text-[#1B365D] hover:underline cursor-pointer"
+                          onClick={() => void handleReturnLoan(ln.loanId)}
+                          className="text-xs font-bold text-accent underline hover:no-underline cursor-pointer"
                         >
                           Mark Returned
                         </button>
                       ) : (
-                        <span className="text-[11px] font-mono text-slate-500">
+                        <span className="text-[11px] font-mono text-ink-muted">
                           {ln.returnedAt || "Returned"}
                         </span>
                       )}
@@ -440,83 +399,164 @@ export default function LibrarianDashboardPage() {
         </div>
       </div>
 
-      {issuingBook && (
-        <div className="fixed inset-0 bg-[#141B24]/45 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-sm border border-[#D9D4CA] max-w-md w-full overflow-hidden">
-            <div className="p-4 border-b border-[#D9D4CA] flex items-center justify-between bg-[#F9F8F5]">
-              <h2 className="text-sm font-bold text-[#141B24]">
-                Issue Book Copy
-              </h2>
+      <Modal
+        open={modalOpen}
+        onClose={() => setModalOpen(false)}
+        title="Add Book to Catalog"
+      >
+        <form onSubmit={handleAddBook} className="p-5 space-y-3 text-xs">
+          <div>
+            <label
+              htmlFor="book-isbn"
+              className="block text-[11px] font-bold text-ink-muted uppercase mb-1"
+            >
+              ISBN
+            </label>
+            <input
+              id="book-isbn"
+              type="text"
+              required
+              placeholder="978-0132350884"
+              value={form.isbn}
+              onChange={(e) => setForm({ ...form, isbn: e.target.value })}
+              className="erp-input text-xs font-mono"
+            />
+          </div>
+          <div>
+            <label
+              htmlFor="book-title"
+              className="block text-[11px] font-bold text-ink-muted uppercase mb-1"
+            >
+              Book Title
+            </label>
+            <input
+              id="book-title"
+              type="text"
+              required
+              placeholder="Clean Code"
+              value={form.title}
+              onChange={(e) => setForm({ ...form, title: e.target.value })}
+              className="erp-input text-xs"
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label
+                htmlFor="book-author"
+                className="block text-[11px] font-bold text-ink-muted uppercase mb-1"
+              >
+                Author
+              </label>
+              <input
+                id="book-author"
+                type="text"
+                placeholder="Robert C. Martin"
+                value={form.author}
+                onChange={(e) => setForm({ ...form, author: e.target.value })}
+                className="erp-input text-xs"
+              />
+            </div>
+            <div>
+              <label
+                htmlFor="book-copies"
+                className="block text-[11px] font-bold text-ink-muted uppercase mb-1"
+              >
+                Total Copies
+              </label>
+              <input
+                id="book-copies"
+                type="number"
+                min={1}
+                value={form.copies}
+                onChange={(e) =>
+                  setForm({ ...form, copies: Number(e.target.value) })
+                }
+                className="erp-input text-xs font-mono"
+              />
+            </div>
+          </div>
+          <div className="flex justify-end gap-2 pt-3 border-t border-line">
+            <button
+              type="button"
+              onClick={() => setModalOpen(false)}
+              className="erp-btn-secondary px-4 py-2 font-semibold"
+            >
+              Cancel
+            </button>
+            <button type="submit" className="erp-btn-primary px-4 py-2 font-bold">
+              Add Book
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      <Modal
+        open={Boolean(issuingBook)}
+        onClose={() => setIssuingBook(null)}
+        title="Issue Book Copy"
+      >
+        {issuingBook && (
+          <form onSubmit={handleIssueSubmit} className="p-5 space-y-3 text-xs">
+            <div className="p-3 erp-panel-muted">
+              <div className="font-bold text-ink">{issuingBook.title}</div>
+              <div className="font-mono text-[11px] text-ink-muted">
+                ISBN {issuingBook.isbn}
+              </div>
+            </div>
+            <div>
+              <label
+                htmlFor="borrower-name"
+                className="block text-[11px] font-bold text-ink-muted uppercase mb-1"
+              >
+                Borrower Name / Roll No
+              </label>
+              <input
+                id="borrower-name"
+                type="text"
+                required
+                placeholder="Aarav Sharma (21CS1001)"
+                value={issueForm.borrower}
+                onChange={(e) =>
+                  setIssueForm({ ...issueForm, borrower: e.target.value })
+                }
+                className="erp-input text-xs"
+              />
+            </div>
+            <div>
+              <label
+                htmlFor="borrower-due"
+                className="block text-[11px] font-bold text-ink-muted uppercase mb-1"
+              >
+                Due Date
+              </label>
+              <input
+                id="borrower-due"
+                type="date"
+                value={issueForm.dueDate}
+                onChange={(e) =>
+                  setIssueForm({ ...issueForm, dueDate: e.target.value })
+                }
+                className="erp-input text-xs"
+              />
+            </div>
+            <div className="flex justify-end gap-2 pt-3 border-t border-line">
               <button
                 type="button"
                 onClick={() => setIssuingBook(null)}
-                className="text-slate-400 hover:text-slate-600 p-1 cursor-pointer"
+                className="erp-btn-secondary px-4 py-2 font-semibold"
               >
-                <XMarkIcon className="w-5 h-5" />
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="erp-btn-primary px-4 py-2 font-bold"
+              >
+                Confirm Issue
               </button>
             </div>
-            <form onSubmit={handleIssueSubmit} className="p-5 space-y-3 text-xs">
-              <div className="p-3 bg-[#F9F8F5] border border-[#ECE9E2] rounded-sm">
-                <div className="font-bold text-[#141B24]">{issuingBook.title}</div>
-                <div className="font-mono text-[11px] text-slate-500">
-                  ISBN {issuingBook.isbn}
-                </div>
-              </div>
-              <div>
-                <label
-                  htmlFor="borrower-name"
-                  className="block text-[11px] font-bold text-slate-700 uppercase mb-1"
-                >
-                  Borrower Name / Roll No
-                </label>
-                <input
-                  id="borrower-name"
-                  type="text"
-                  required
-                  placeholder="e.g. Aarav Sharma (21CS1001)"
-                  value={issueForm.borrower}
-                  onChange={(e) =>
-                    setIssueForm({ ...issueForm, borrower: e.target.value })
-                  }
-                  className="w-full border border-[#D9D4CA] rounded-sm px-3 py-2 text-[#141B24]"
-                />
-              </div>
-              <div>
-                <label
-                  htmlFor="borrower-due"
-                  className="block text-[11px] font-bold text-slate-700 uppercase mb-1"
-                >
-                  Due Date
-                </label>
-                <input
-                  id="borrower-due"
-                  type="date"
-                  value={issueForm.dueDate}
-                  onChange={(e) =>
-                    setIssueForm({ ...issueForm, dueDate: e.target.value })
-                  }
-                  className="w-full border border-[#D9D4CA] rounded-sm px-3 py-2 text-[#141B24]"
-                />
-              </div>
-              <div className="flex justify-end gap-2 pt-3 border-t border-[#D9D4CA]">
-                <button
-                  type="button"
-                  onClick={() => setIssuingBook(null)}
-                  className="px-4 py-2 font-semibold text-slate-600 hover:bg-slate-100 rounded-sm cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-2 font-bold bg-[#1B365D] text-white rounded-sm hover:bg-[#142947] cursor-pointer"
-                >
-                  Confirm Issue
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+          </form>
+        )}
+      </Modal>
     </div>
   );
 }

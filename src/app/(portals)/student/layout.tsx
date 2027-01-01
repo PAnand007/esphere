@@ -9,7 +9,7 @@ export default function StudentLayout({
   return (
     <PortalShell
       role="student"
-      headerTitle="Student Academic Portal"
+      headerTitle="Student Records"
       headerSubtitle="Semester 5 • Academic Year 2026–2027"
     >
       {children}

@@ -9,7 +9,7 @@ export default function FacultyLayout({
   return (
     <PortalShell
       role="faculty"
-      headerTitle="Faculty Academic Portal"
+      headerTitle="Faculty Workspace"
       headerSubtitle="Department of Computer Science & Engineering"
     >
       {children}

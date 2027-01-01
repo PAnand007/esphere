@@ -13,7 +13,11 @@ export function StudentWelcomeBanner() {
     semester: number | string;
     batch: string;
   } | null>(null);
-  const [topNotice, setTopNotice] = useState<{ title: string; desc: string } | null>(null);
+  const [topNotice, setTopNotice] = useState<{
+    title: string;
+    desc: string;
+  } | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   useEffect(() => {
     async function load() {
@@ -31,7 +35,9 @@ export function StudentWelcomeBanner() {
               ? `${profile.course.courseName || ""} (${profile.course.branch})`.trim()
               : profile.course?.courseName || "Enrolled Program",
             year: yr
-              ? `${yr}${yr === 1 ? "st" : yr === 2 ? "nd" : yr === 3 ? "rd" : "th"} Year`
+              ? `${yr}${
+                  yr === 1 ? "st" : yr === 2 ? "nd" : yr === 3 ? "rd" : "th"
+                } Year`
               : "-",
             semester: profile.currentSemester ?? "-",
             batch: profile.batch || "-",
@@ -43,51 +49,70 @@ export function StudentWelcomeBanner() {
             desc: notices[0].description || "",
           });
         }
-      } catch {
+      } catch (err: unknown) {
+        setErrorMsg(
+          err instanceof Error
+            ? err.message
+            : "Could not load student profile summary."
+        );
       }
     }
-    load();
+    void load();
   }, []);
 
   return (
     <>
       <div className="erp-panel p-5 sm:p-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold text-[#141B24] tracking-tight">
-            {info ? info.name : "Student Academic Record"}
+          <h1 className="text-xl sm:text-2xl font-bold text-ink tracking-tight">
+            {info ? info.name : "Academic Summary"}
           </h1>
-          <p className="text-xs sm:text-sm text-slate-600 mt-1">
+          <p className="text-xs sm:text-sm text-ink-muted mt-1">
             {info
               ? `${info.course} • ${info.year}, Semester ${info.semester} • Batch ${info.batch}`
-              : "Loading academic registration..."}
+              : "Loading registration record..."}
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="erp-panel-muted px-3.5 py-2 text-xs text-slate-600">
+          <div className="erp-panel-muted px-3.5 py-2 text-xs text-ink-muted">
             Roll Number:{" "}
-            <span className="font-mono text-[#141B24] font-bold">
+            <span className="font-mono text-ink font-bold">
               {info ? info.rollNo : "—"}
             </span>
           </div>
           <Link
+            href="/student/idcard"
+            className="erp-btn-secondary text-xs font-semibold px-3 py-2 text-ink"
+          >
+            ID Card
+          </Link>
+          <Link
             href="/student/profile"
-            className="text-xs font-semibold px-3 py-2 border border-[#D9D4CA] bg-white text-[#1B365D] rounded-sm hover:border-[#1B365D]"
+            className="erp-btn-secondary text-xs font-semibold px-3 py-2 text-accent"
           >
             Profile &amp; Leaves
           </Link>
         </div>
       </div>
 
+      {errorMsg && (
+        <div role="alert" className="p-3.5 erp-stamp-err rounded-sm text-xs font-semibold">
+          {errorMsg}
+        </div>
+      )}
+
       {topNotice && (
-        <div className="p-4 bg-amber-50/75 border border-amber-300 border-l-4 border-l-amber-700 rounded-sm flex items-start justify-between gap-4">
+        <div className="p-4 erp-stamp-warn rounded-sm border-l-4 flex items-start justify-between gap-4">
           <div className="text-xs">
-            <div className="font-bold text-amber-950">{topNotice.title}</div>
-            <div className="text-amber-900 mt-0.5 leading-relaxed">{topNotice.desc}</div>
+            <div className="font-bold text-ink">{topNotice.title}</div>
+            <div className="text-ink-muted mt-0.5 leading-relaxed">
+              {topNotice.desc}
+            </div>
           </div>
           <Link
             href="/student/notices"
-            className="text-xs font-bold text-[#1B365D] underline hover:no-underline shrink-0"
+            className="text-xs font-bold text-accent underline hover:no-underline shrink-0"
           >
             All Notices
           </Link>

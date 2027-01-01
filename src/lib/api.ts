@@ -51,6 +51,15 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
   });
 
   if (!response.ok) {
+    if (
+      response.status === 401 &&
+      typeof window !== "undefined" &&
+      token &&
+      !endpoint.startsWith("/api/auth/")
+    ) {
+      clearAuthToken();
+      window.dispatchEvent(new Event("edusphere:unauthorized"));
+    }
     let errorMsg = `Request failed (${response.status}): ${response.statusText}`;
     try {
       const errorData = await response.json();
@@ -122,6 +131,8 @@ export const authApi = {
     department?: string;
     rollNo?: string;
     currentYear?: number;
+    employeeCode?: string;
+    designation?: string;
   }) =>
     request<AuthResult>("/api/auth/register", {
       method: "POST",
@@ -325,6 +336,9 @@ export const studentApi = {
 
   markMessageRead: (id: number) =>
     request<any>(`/api/student/messages/${id}/read`, { method: "PUT" }),
+
+  deleteMessage: (id: number) =>
+    request<void>(`/api/student/messages/${id}`, { method: "DELETE" }),
 };
 
 export const facultyApi = {

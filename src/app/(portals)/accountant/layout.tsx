@@ -9,8 +9,8 @@ export default function AccountantLayout({
   return (
     <PortalShell
       role="accountant"
-      headerTitle="Finance & Accounts Portal"
-      headerSubtitle="Bursar Office & Fee Ledger Operations"
+      headerTitle="Finance & Accounts"
+      headerSubtitle="Fee Ledger & Counter Operations"
     >
       {children}
     </PortalShell>

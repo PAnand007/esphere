@@ -9,6 +9,7 @@ import {
   ClockIcon,
   CheckIcon,
 } from "@/components/Icons";
+import { StatusBanner } from "@/components/ui/StatusBanner";
 
 interface FacultyCourse {
   id: number;
@@ -35,6 +36,7 @@ export default function FacultyCoursesPage() {
   const [courses, setCourses] = useState<FacultyCourse[]>([]);
   const [selectedCourseId, setSelectedCourseId] = useState<number>(1);
   const [loaded, setLoaded] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   useEffect(() => {
     facultyApi
@@ -45,196 +47,217 @@ export default function FacultyCoursesPage() {
           if (data.length > 0) setSelectedCourseId(data[0].id);
         }
       })
-      .catch(() => {
+      .catch((err: unknown) => {
+        setErrorMsg(
+          err instanceof Error
+            ? err.message
+            : "Could not load assigned courses."
+        );
       })
       .finally(() => setLoaded(true));
   }, []);
 
-  const selectedCourse = courses.find((c) => c.id === selectedCourseId) || courses[0] || null;
+  const selectedCourse =
+    courses.find((c) => c.id === selectedCourseId) || courses[0] || null;
 
-  const toggleModuleCompletion = async (courseId: number, unitIndex: number) => {
-    const targetUnit = courses.find((c) => c.id === courseId)?.syllabusModules[unitIndex]?.unit;
+  const toggleModuleCompletion = async (
+    courseId: number,
+    unitIndex: number
+  ) => {
+    const targetUnit = courses.find((c) => c.id === courseId)?.syllabusModules[
+      unitIndex
+    ]?.unit;
     if (targetUnit === undefined) return;
+    setErrorMsg(null);
     try {
-      const updatedCourse = await facultyApi.toggleCourseModule(courseId, targetUnit);
-      setCourses((prev) => prev.map((c) => (c.id === courseId ? updatedCourse : c)));
-    } catch {
+      const updatedCourse = await facultyApi.toggleCourseModule(
+        courseId,
+        targetUnit
+      );
+      setCourses((prev) =>
+        prev.map((c) => (c.id === courseId ? updatedCourse : c))
+      );
+    } catch (err: unknown) {
+      setErrorMsg(
+        err instanceof Error ? err.message : "Could not update unit status."
+      );
     }
   };
 
   return (
     <div className="space-y-6">
-      <div className="bg-white p-6 rounded border border-[#D9D4CA] flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+      <div className="erp-panel p-5 sm:p-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold text-[#141B24] tracking-tight">
-            Assigned Courses &amp; Curriculum Tracking
+          <h1 className="text-xl sm:text-2xl font-bold text-ink tracking-tight">
+            Assigned Courses
           </h1>
-          <p className="text-xs sm:text-sm text-slate-500 mt-1">
-            Curriculum progress synchronized with Department records
+          <p className="text-xs sm:text-sm text-ink-muted mt-1">
+            Select a course below to update unit completion and lecture hours
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Link
             href="/faculty/attendance"
-            className="text-xs font-semibold px-3 py-2 bg-blue-50 text-[#1B365D] border border-blue-200 rounded hover:bg-blue-100 transition-colors flex items-center gap-1.5"
+            className="erp-btn-secondary text-xs font-semibold px-3 py-2 text-accent flex items-center gap-1.5"
           >
             <ClipboardDocumentListIcon className="w-4 h-4" />
             Mark Attendance
           </Link>
           <Link
             href="/faculty/marks"
-            className="text-xs font-semibold px-3 py-2 bg-[#1B365D] text-white rounded hover:bg-[#142947] transition-colors flex items-center gap-1.5"
+            className="erp-btn-primary text-xs font-semibold px-3 py-2 flex items-center gap-1.5"
           >
             <DocumentCheckIcon className="w-4 h-4" />
-            Enter Internal Marks
+            Enter Marks
           </Link>
         </div>
       </div>
 
+      {errorMsg && <StatusBanner tone="err">{errorMsg}</StatusBanner>}
+
       {courses.length === 0 ? (
-        <div className="bg-white p-8 rounded border border-[#D9D4CA] text-center text-xs text-slate-400">
-          {loaded ? "No courses assigned yet." : "Loading courses..."}
+        <div className="erp-panel p-8 text-center text-xs text-ink-muted">
+          {loaded ? "No courses assigned." : "Loading assigned courses..."}
         </div>
       ) : (
         <>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-3 border border-line rounded-sm bg-surface divide-y md:divide-y-0 md:divide-x divide-line">
             {courses.map((course) => {
-              const progressPct = Math.round((course.completedLectures / Math.max(1, course.totalPlannedLectures)) * 100);
+              const progressPct = Math.round(
+                (course.completedLectures /
+                  Math.max(1, course.totalPlannedLectures)) *
+                  100
+              );
               const isSelected = selectedCourse?.id === course.id;
 
               return (
-                <div
+                <button
                   key={course.id}
+                  type="button"
+                  aria-pressed={isSelected}
                   onClick={() => setSelectedCourseId(course.id)}
-                  className={`p-5 rounded border text-left cursor-pointer ${
+                  className={`p-5 text-left cursor-pointer border-b-2 ${
                     isSelected
-                      ? "bg-blue-50/50 border-[#1B365D] ring-2 ring-blue-600/20"
-                      : "bg-white border-[#D9D4CA] hover:border-slate-300"
+                      ? "bg-surface-muted border-b-accent"
+                      : "bg-surface border-b-transparent hover:bg-surface-muted/60"
                   }`}
                 >
                   <div className="flex items-center justify-between">
-                    <span className="font-mono text-xs font-extrabold px-2 py-0.5 rounded bg-blue-100 text-blue-800">
+                    <span className="font-mono text-xs font-bold text-accent">
                       {course.code}
                     </span>
-                    <span className="text-xs font-semibold text-slate-500">
+                    <span className="text-[11px] font-semibold text-ink-muted font-mono">
                       Sem {course.semester} &bull; Sec {course.section}
                     </span>
                   </div>
 
-                  <h2 className="text-sm font-bold text-[#141B24] mt-2 line-clamp-1">
+                  <h2 className="text-sm font-bold text-ink mt-1.5 line-clamp-1">
                     {course.name}
                   </h2>
 
-                  <div className="mt-3 grid grid-cols-2 gap-2 text-[11px] text-slate-600">
-                    <div>
-                      <span className="text-slate-400">Enrolled: </span>
-                      <span className="font-bold text-slate-800">{course.studentsEnrolled} Students</span>
-                    </div>
-                    <div>
-                      <span className="text-slate-400">Credits: </span>
-                      <span className="font-bold text-slate-800">{course.credits} Credits</span>
-                    </div>
+                  <div className="mt-2.5 flex items-center justify-between text-[11px] text-ink-muted">
+                    <span>{course.studentsEnrolled} students</span>
+                    <span>{course.credits} credits</span>
                   </div>
 
-                  <div className="mt-4">
+                  <div className="mt-3">
                     <div className="flex items-center justify-between text-xs font-medium mb-1">
-                      <span className="text-slate-500">Syllabus Progress</span>
-                      <span className="font-bold text-[#141B24]">{progressPct}%</span>
+                      <span className="text-ink-muted">Syllabus</span>
+                      <span className="font-mono font-bold text-ink">
+                        {progressPct}%
+                      </span>
                     </div>
-                    <div className="w-full bg-slate-100 h-2 rounded-sm overflow-hidden">
+                    <div className="w-full bg-surface-muted h-1.5 rounded-xs overflow-hidden">
                       <div
-                        className={`h-full rounded-sm duration-300 ${
-                          progressPct >= 75 ? "bg-emerald-600" : progressPct >= 50 ? "bg-[#1B365D]" : "bg-amber-500"
-                        }`}
+                        className="h-full bg-accent"
                         style={{ width: `${progressPct}%` }}
                       />
                     </div>
-                    <div className="text-[11px] text-slate-400 mt-1">
-                      {course.completedLectures} of {course.totalPlannedLectures} lectures completed
+                    <div className="text-[11px] text-ink-muted mt-1 font-mono">
+                      {course.completedLectures}/{course.totalPlannedLectures}{" "}
+                      lectures
                     </div>
                   </div>
-                </div>
+                </button>
               );
             })}
           </div>
 
           {selectedCourse && (
-            <div className="bg-white rounded border border-[#D9D4CA] overflow-hidden">
-              <div className="p-5 border-b border-[#D9D4CA] flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#F9F8F5]">
+            <div className="erp-ledger">
+              <div className="p-5 border-b border-line flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-surface-muted">
                 <div>
                   <div className="flex items-center gap-2">
-                    <span className="font-mono text-sm font-bold text-[#1B365D] bg-blue-50 px-2 py-0.5 rounded border border-blue-200">
+                    <span className="erp-stamp erp-stamp-accent font-mono">
                       {selectedCourse.code}
                     </span>
-                    <h2 className="text-base font-bold text-[#141B24]">
+                    <h2 className="text-base font-bold text-ink">
                       {selectedCourse.name}
                     </h2>
                   </div>
-                  <p className="text-xs text-slate-500 mt-1 flex items-center gap-3">
-                    <span>Section: {selectedCourse.section}</span>
+                  <p className="text-xs text-ink-muted mt-1 flex flex-wrap items-center gap-2.5">
+                    <span>Section {selectedCourse.section}</span>
                     <span>&bull;</span>
                     <span>{selectedCourse.classroom}</span>
                     <span>&bull;</span>
-                    <span className="flex items-center gap-1 font-medium text-slate-700">
-                      <ClockIcon className="w-3.5 h-3.5 text-slate-500" />
+                    <span className="flex items-center gap-1 font-medium text-ink">
+                      <ClockIcon className="w-3.5 h-3.5 text-ink-muted" />
                       {selectedCourse.schedule}
                     </span>
                   </p>
                 </div>
 
-                <div className="flex items-center gap-2">
-                  <span className="text-xs bg-slate-200 text-slate-800 font-semibold px-2.5 py-1 rounded">
-                    {selectedCourse.studentsEnrolled} Registered Students
-                  </span>
+                <div className="text-xs font-mono font-semibold text-ink-muted">
+                  {selectedCourse.studentsEnrolled} students registered
                 </div>
               </div>
 
               <div className="p-5">
-                <h3 className="text-xs font-bold uppercase text-slate-500 tracking-wider mb-3">
-                  Syllabus Units &amp; Completion Status (Click checkbox to update)
+                <h3 className="text-xs font-bold uppercase text-ink-muted tracking-wider mb-3">
+                  Syllabus Units
                 </h3>
 
-                <div className="space-y-2.5">
+                <div className="divide-y divide-line-subtle border border-line rounded-sm">
                   {selectedCourse.syllabusModules.map((module, idx) => (
-                    <div
+                    <button
                       key={module.unit}
-                      onClick={() => toggleModuleCompletion(selectedCourse.id, idx)}
-                      className={`p-3.5 rounded border flex items-center justify-between cursor-pointer transition-colors ${
-                        module.completed
-                          ? "bg-emerald-50/40 border-emerald-200 hover:bg-emerald-50"
-                          : "bg-white border-[#D9D4CA] hover:bg-[#F9F8F5]"
-                      }`}
+                      type="button"
+                      aria-pressed={module.completed}
+                      onClick={() =>
+                        void toggleModuleCompletion(selectedCourse.id, idx)
+                      }
+                      className="w-full p-3.5 flex items-center justify-between text-left bg-surface hover:bg-surface-muted cursor-pointer"
                     >
                       <div className="flex items-center gap-3">
                         <div
-                          className={`w-5 h-5 rounded flex items-center justify-center border transition-colors ${
+                          className={`w-5 h-5 rounded-sm flex items-center justify-center border ${
                             module.completed
-                              ? "bg-emerald-600 border-emerald-600 text-white"
-                              : "border-slate-300 bg-white"
+                              ? "bg-accent border-accent text-white"
+                              : "border-line bg-surface"
                           }`}
                         >
-                          {module.completed && <CheckIcon className="w-3.5 h-3.5" />}
+                          {module.completed && (
+                            <CheckIcon className="w-3.5 h-3.5" />
+                          )}
                         </div>
                         <div>
-                          <span className="text-xs font-bold text-[#141B24]">
+                          <span className="text-xs font-bold text-ink block">
                             Unit {module.unit}: {module.title}
                           </span>
-                          <span className="text-[11px] text-slate-400 block mt-0.5">
-                            Estimated Delivery: {module.hours} Lecture Hours
+                          <span className="text-[11px] text-ink-muted block mt-0.5 font-mono">
+                            {module.hours} lecture hours
                           </span>
                         </div>
                       </div>
 
                       <span
-                        className={`text-[11px] font-bold px-2 py-0.5 rounded ${
-                          module.completed
-                            ? "bg-emerald-100 text-emerald-800"
-                            : "bg-amber-100 text-amber-800"
+                        className={`erp-stamp ${
+                          module.completed ? "erp-stamp-ok" : "erp-stamp-warn"
                         }`}
                       >
                         {module.completed ? "Completed" : "In Progress"}
                       </span>
-                    </div>
+                    </button>
                   ))}
                 </div>
               </div>

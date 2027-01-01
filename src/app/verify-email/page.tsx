@@ -21,7 +21,6 @@ export default function VerifyEmailPage() {
 
   const [emailInput, setEmailInput] = useState<string | null>(null);
   const email = emailInput ?? urlEmail;
-  const setEmail = (val: string) => setEmailInput(val);
 
   const [code, setCode] = useState("");
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
@@ -72,7 +71,7 @@ export default function VerifyEmailPage() {
       setStatusMsg(res.message);
     } catch (err: unknown) {
       if (isNetworkError(err)) {
-        setErrorMsg(`Cannot connect to backend server at ${API_BASE_URL}.`);
+        setErrorMsg(`Cannot connect to server at ${API_BASE_URL}.`);
       } else {
         setErrorMsg(
           err instanceof Error ? err.message : "Email verification failed."
@@ -106,28 +105,31 @@ export default function VerifyEmailPage() {
 
   return (
     <AuthLayout activeTab="verify">
-      <div>
-        <div className="mb-5">
-          <h1 className="text-xl font-bold text-[#141B24] tracking-tight">
+      <div className="space-y-4">
+        <div>
+          <h1 className="text-lg font-bold text-ink tracking-tight">
             Verify Email Address
           </h1>
-          <p className="text-xs text-slate-600 mt-1">
-            Enter your email address and the 6-digit code sent to your inbox.
+          <p className="text-xs text-ink-muted mt-1">
+            Enter your email address and the 6-digit verification code.
           </p>
         </div>
 
         {errorMsg && (
-          <div className="mb-4 p-3 bg-red-50 border border-red-200 text-red-800 rounded-sm text-xs">
+          <div
+            role="alert"
+            className="p-3 erp-stamp-err rounded-sm text-xs font-medium"
+          >
             {errorMsg}
           </div>
         )}
 
         {statusMsg && (
-          <div className="mb-4 p-3 bg-emerald-50 border border-emerald-200 text-emerald-900 rounded-sm text-xs">
+          <div role="status" className="p-3 erp-stamp-ok rounded-sm text-xs">
             <div className="font-semibold mb-2">{statusMsg}</div>
             <Link
               href="/login"
-              className="inline-block px-3 py-1.5 bg-emerald-800 text-white rounded-sm text-xs font-semibold hover:bg-emerald-900"
+              className="erp-btn-primary inline-block px-3 py-1.5 text-xs font-semibold"
             >
               Sign In
             </Link>
@@ -136,24 +138,34 @@ export default function VerifyEmailPage() {
 
         <form onSubmit={handleVerify} className="space-y-4">
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+            <label
+              htmlFor="verify-email-input"
+              className="block text-xs font-semibold text-ink mb-1.5"
+            >
               Email Address
             </label>
             <input
+              id="verify-email-input"
               type="email"
+              autoComplete="email"
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              onChange={(e) => setEmailInput(e.target.value)}
               placeholder="name@abctech.edu"
               className="erp-input"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+            <label
+              htmlFor="verify-code-input"
+              className="block text-xs font-semibold text-ink mb-1.5"
+            >
               6-Digit Verification Code
             </label>
             <input
+              id="verify-code-input"
               type="text"
+              inputMode="numeric"
               value={code}
               onChange={(e) => setCode(e.target.value)}
               placeholder="123456"
@@ -170,22 +182,16 @@ export default function VerifyEmailPage() {
           </button>
         </form>
 
-        <div className="mt-5 pt-4 border-t border-[#D9D4CA] flex items-center justify-between text-xs text-slate-600">
+        <div className="pt-3 border-t border-line flex items-center justify-between text-xs">
           <button
             type="button"
             disabled={isLoading}
-            onClick={handleResend}
-            className="text-[#1B365D] font-semibold underline hover:no-underline cursor-pointer disabled:opacity-50"
+            onClick={() => void handleResend()}
+            className="text-accent font-semibold underline hover:no-underline cursor-pointer disabled:opacity-50"
           >
             Send new code
           </button>
-
-          <Link
-            href="/login"
-            className="text-slate-700 underline hover:no-underline"
-          >
-            Back to Sign In
-          </Link>
+          <span className="text-ink-muted font-mono">6-digit expiry: 15 min</span>
         </div>
       </div>
     </AuthLayout>

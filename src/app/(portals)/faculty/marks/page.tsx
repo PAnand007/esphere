@@ -1,8 +1,8 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { ShieldCheckIcon } from "@/components/Icons";
 import { facultyApi } from "@/lib/api";
+import { StatusBanner } from "@/components/ui/StatusBanner";
 
 interface StudentMarksRecord {
   id: number;
@@ -52,12 +52,16 @@ export default function FacultyMarksPage() {
           }
         }
       } catch (err: unknown) {
-        setErrorMsg(err instanceof Error ? err.message : "Failed to load students/subjects.");
+        setErrorMsg(
+          err instanceof Error
+            ? err.message
+            : "Could not load student roster or subjects."
+        );
       } finally {
         setLoaded(true);
       }
     }
-    loadLive();
+    void loadLive();
   }, []);
 
   useEffect(() => {
@@ -70,7 +74,10 @@ export default function FacultyMarksPage() {
         const scoreByStudent = new Map<number, number>();
         let matchedMax: number | null = null;
         for (const item of saved) {
-          scoreByStudent.set(Number(item.studentId), Number(item.obtainedMarks ?? 0));
+          scoreByStudent.set(
+            Number(item.studentId),
+            Number(item.obtainedMarks ?? 0)
+          );
           if (matchedMax === null && Number(item.maxMarks) > 0) {
             matchedMax = Number(item.maxMarks);
           }
@@ -87,7 +94,7 @@ export default function FacultyMarksPage() {
       } catch {
       }
     }
-    syncSavedMarks();
+    void syncSavedMarks();
     return () => {
       cancelled = true;
     };
@@ -95,7 +102,9 @@ export default function FacultyMarksPage() {
 
   const updateScore = (id: number, val: number) => {
     setStudents((prev) =>
-      prev.map((s) => (s.id === id ? { ...s, obtained: Math.min(maxMarks, Math.max(0, val)) } : s))
+      prev.map((s) =>
+        s.id === id ? { ...s, obtained: Math.min(maxMarks, Math.max(0, val)) } : s
+      )
     );
   };
 
@@ -121,10 +130,10 @@ export default function FacultyMarksPage() {
       );
       const selectedSub = subjects.find((s) => s.subjectId === subjectId);
       setSuccessMsg(
-        `Internal marks successfully saved for ${selectedSub?.subjectCode || subjectId} • ${component} (Max: ${maxMarks}).`
+        `Saved marks for ${selectedSub?.subjectCode || subjectId} • ${component} (Max ${maxMarks}).`
       );
     } catch (err: unknown) {
-      setErrorMsg(err instanceof Error ? err.message : "Failed to save marks.");
+      setErrorMsg(err instanceof Error ? err.message : "Could not save marks.");
     } finally {
       setIsSubmitting(false);
     }
@@ -132,41 +141,37 @@ export default function FacultyMarksPage() {
 
   return (
     <div className="space-y-6">
-      <div className="bg-white p-6 rounded border border-[#D9D4CA] flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div>
-          <h1 className="text-xl sm:text-2xl font-bold text-[#141B24] tracking-tight">
-            Internal Marks Grading
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-600 mt-1">
-            Continuous internal evaluation and sessional score entry
-          </p>
-        </div>
+      <div className="erp-panel p-5 sm:p-6">
+        <h1 className="text-xl sm:text-2xl font-bold text-ink tracking-tight">
+          Internal Marks Entry
+        </h1>
+        <p className="text-xs sm:text-sm text-ink-muted mt-1">
+          Enter assignment and sessional test scores per subject
+        </p>
       </div>
 
-      {successMsg && (
-        <div className="p-4 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded text-xs font-medium flex items-center gap-2">
-          <ShieldCheckIcon className="w-4 h-4 text-emerald-600 shrink-0" />
-          <span>{successMsg}</span>
-        </div>
-      )}
+      {successMsg && <StatusBanner tone="ok">{successMsg}</StatusBanner>}
+      {errorMsg && <StatusBanner tone="err">{errorMsg}</StatusBanner>}
 
-      {errorMsg && (
-        <div className="p-4 bg-rose-50 border border-rose-200 text-rose-800 rounded text-xs font-medium">
-          {errorMsg}
-        </div>
-      )}
-
-      <form onSubmit={handleSubmit} className="bg-white rounded border border-[#D9D4CA] overflow-hidden">
-        <div className="p-4 bg-[#F9F8F5] border-b border-[#D9D4CA] grid grid-cols-1 sm:grid-cols-4 gap-3">
+      <form onSubmit={handleSubmit} className="erp-ledger">
+        <div className="p-4 bg-surface-muted border-b border-line grid grid-cols-1 sm:grid-cols-4 gap-3">
           <div>
-            <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">Subject</label>
+            <label
+              htmlFor="marks-subject"
+              className="block text-[11px] font-bold text-ink-muted uppercase mb-1"
+            >
+              Subject
+            </label>
             <select
+              id="marks-subject"
               value={subjectId}
               onChange={(e) => setSubjectId(Number(e.target.value))}
-              className="w-full text-xs bg-white border border-slate-300 rounded px-3 py-2 text-[#141B24] font-semibold focus:outline-hidden focus:ring-2 focus:ring-[#1B365D]"
+              className="erp-input text-xs font-semibold"
             >
               {subjects.length === 0 ? (
-                <option value={0}>{loaded ? "No subjects found" : "Loading..."}</option>
+                <option value={0}>
+                  {loaded ? "No subjects found" : "Loading..."}
+                </option>
               ) : (
                 subjects.map((sub) => (
                   <option key={sub.subjectId} value={sub.subjectId}>
@@ -178,8 +183,14 @@ export default function FacultyMarksPage() {
           </div>
 
           <div>
-            <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">Component</label>
+            <label
+              htmlFor="marks-component"
+              className="block text-[11px] font-bold text-ink-muted uppercase mb-1"
+            >
+              Component
+            </label>
             <select
+              id="marks-component"
               value={component}
               onChange={(e) => {
                 const comp = e.target.value;
@@ -188,7 +199,7 @@ export default function FacultyMarksPage() {
                 else if (comp.startsWith("Sessional")) setMaxMarks(20);
                 else setMaxMarks(10);
               }}
-              className="w-full text-xs bg-white border border-slate-300 rounded px-3 py-2 text-[#141B24] font-semibold focus:outline-hidden focus:ring-2 focus:ring-[#1B365D]"
+              className="erp-input text-xs font-semibold"
             >
               <option>Assignment 1</option>
               <option>Assignment 2</option>
@@ -199,12 +210,18 @@ export default function FacultyMarksPage() {
           </div>
 
           <div>
-            <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">Max Marks</label>
+            <label
+              htmlFor="marks-max"
+              className="block text-[11px] font-bold text-ink-muted uppercase mb-1"
+            >
+              Max Marks
+            </label>
             <input
+              id="marks-max"
               type="number"
               value={maxMarks}
               onChange={(e) => setMaxMarks(Number(e.target.value))}
-              className="w-full text-xs bg-white border border-slate-300 rounded px-3 py-2 text-[#141B24] font-semibold focus:outline-hidden focus:ring-2 focus:ring-[#1B365D]"
+              className="erp-input text-xs font-mono font-semibold"
             />
           </div>
 
@@ -212,16 +229,16 @@ export default function FacultyMarksPage() {
             <button
               type="submit"
               disabled={isSubmitting || students.length === 0 || !subjectId}
-              className="w-full py-2 px-4 bg-[#1B365D] hover:bg-[#142947] text-white text-xs font-bold rounded transition disabled:opacity-60 cursor-pointer"
+              className="erp-btn-primary w-full py-2 px-4 text-xs font-bold disabled:opacity-60"
             >
-              {isSubmitting ? "Submitting..." : "Save Assessment Scores"}
+              {isSubmitting ? "Saving..." : "Save Marks"}
             </button>
           </div>
         </div>
 
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-slate-100/70 border-b border-[#D9D4CA] text-slate-600 font-bold uppercase tracking-wider text-[11px]">
+            <thead className="erp-table-head">
               <tr>
                 <th className="py-3 px-4">Roll Number</th>
                 <th className="py-3 px-4">Student Name</th>
@@ -230,32 +247,46 @@ export default function FacultyMarksPage() {
                 <th className="py-3 px-4 text-center">Percentage</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-line-subtle">
               {students.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="py-8 text-center text-slate-400">
-                    {loaded ? "No enrolled students found." : "Loading student roster..."}
+                  <td colSpan={5} className="py-8 text-center text-ink-muted">
+                    {loaded
+                      ? "No enrolled students found."
+                      : "Loading student roster..."}
                   </td>
                 </tr>
               ) : (
                 students.map((s) => {
-                  const pct = maxMarks > 0 ? ((s.obtained / maxMarks) * 100).toFixed(1) : "0.0";
+                  const pct =
+                    maxMarks > 0
+                      ? ((s.obtained / maxMarks) * 100).toFixed(1)
+                      : "0.0";
                   return (
-                    <tr key={s.id} className="hover:bg-[#F9F8F5]/80 transition-colors">
-                      <td className="py-3 px-4 font-mono font-bold text-[#1B365D]">{s.rollNo}</td>
-                      <td className="py-3 px-4 font-medium text-[#141B24]">{s.name}</td>
-                      <td className="py-3 px-4 text-center font-mono text-slate-500">{maxMarks}</td>
+                    <tr key={s.id} className="hover:bg-surface-muted">
+                      <td className="py-3 px-4 font-mono font-bold text-accent">
+                        {s.rollNo}
+                      </td>
+                      <td className="py-3 px-4 font-medium text-ink">
+                        {s.name}
+                      </td>
+                      <td className="py-3 px-4 text-center font-mono text-ink-muted">
+                        {maxMarks}
+                      </td>
                       <td className="py-3 px-4 text-center">
                         <input
+                          aria-label={`Marks for ${s.name}`}
                           type="number"
                           min="0"
                           max={maxMarks}
                           value={s.obtained}
-                          onChange={(e) => updateScore(s.id, Number(e.target.value))}
-                          className="w-20 text-center py-1 px-2 border border-slate-300 rounded-md text-xs font-bold text-[#141B24] focus:outline-hidden focus:ring-2 focus:ring-[#1B365D]"
+                          onChange={(e) =>
+                            updateScore(s.id, Number(e.target.value))
+                          }
+                          className="w-20 text-center py-1 px-2 border border-line rounded-sm text-xs font-mono font-bold text-ink"
                         />
                       </td>
-                      <td className="py-3 px-4 text-center font-bold text-blue-800 font-mono">
+                      <td className="py-3 px-4 text-center font-bold text-accent font-mono">
                         {pct}%
                       </td>
                     </tr>

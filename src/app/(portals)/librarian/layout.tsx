@@ -9,8 +9,8 @@ export default function LibrarianLayout({
   return (
     <PortalShell
       role="librarian"
-      headerTitle="Central Library & Information Centre"
-      headerSubtitle="Digital Repository, Book Circulation & Journal Subscriptions"
+      headerTitle="Central Library"
+      headerSubtitle="Book Catalog & Circulation Desk"
     >
       {children}
     </PortalShell>

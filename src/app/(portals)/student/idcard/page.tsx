@@ -4,6 +4,7 @@ import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { studentApi } from "@/lib/api";
+import { StatusBanner } from "@/components/ui/StatusBanner";
 
 interface IdCardState {
   name: string;
@@ -96,23 +97,19 @@ export default function IDCardPage() {
   return (
     <div className="space-y-6 max-w-xl mx-auto">
       <div className="text-center">
-        <h1 className="text-2xl font-bold text-[#141B24] tracking-tight">
+        <h1 className="text-2xl font-bold text-ink tracking-tight">
           Student Identity Card
         </h1>
-        <p className="text-xs text-slate-600 mt-1">
+        <p className="text-xs text-ink-muted mt-1">
           Valid for Library, Examination Hall, and Campus Access
         </p>
       </div>
 
-      {errorMsg && (
-        <div className="p-3.5 bg-red-50 border border-red-200 text-red-900 rounded-sm text-xs font-semibold">
-          {errorMsg}
-        </div>
-      )}
+      {errorMsg && <StatusBanner tone="err">{errorMsg}</StatusBanner>}
 
-      <div className="bg-white rounded-sm border border-[#C9C3B8] overflow-hidden">
-        <div className="bg-[#1B365D] text-white p-5 text-center border-b border-[#142947]">
-          <div className="text-[11px] font-semibold uppercase tracking-widest text-slate-200">
+      <div className="erp-ledger">
+        <div className="bg-accent text-white p-5 text-center border-b border-accent-hover">
+          <div className="text-[11px] font-semibold uppercase tracking-widest text-white/90">
             ABC Institute of Technology
           </div>
           <div className="text-base font-bold tracking-wide mt-0.5">
@@ -121,7 +118,7 @@ export default function IDCardPage() {
         </div>
 
         <div className="p-6 flex flex-col sm:flex-row items-center sm:items-start gap-6">
-          <div className="w-28 h-32 rounded-sm bg-[#F4F2ED] border border-[#C9C3B8] flex flex-col items-center justify-center text-slate-500 shrink-0 overflow-hidden">
+          <div className="w-28 h-32 rounded-sm bg-surface-muted border border-line flex flex-col items-center justify-center text-ink-muted shrink-0 overflow-hidden">
             {showPhoto ? (
               <Image
                 src={card.photoUrl.trim()}
@@ -134,10 +131,10 @@ export default function IDCardPage() {
               />
             ) : (
               <>
-                <div className="w-16 h-16 rounded-sm bg-[#E5E0D5] border border-[#D9D4CA] flex items-center justify-center font-bold text-lg text-[#1B365D]">
+                <div className="w-16 h-16 rounded-sm bg-rail border border-line flex items-center justify-center font-bold text-lg text-accent">
                   {initials}
                 </div>
-                <span className="text-[10px] text-slate-600 font-semibold mt-2 uppercase tracking-wider">
+                <span className="text-[10px] text-ink-muted font-semibold mt-2 uppercase tracking-wider">
                   Portrait
                 </span>
               </>
@@ -146,71 +143,71 @@ export default function IDCardPage() {
 
           <div className="flex-1 space-y-2.5 text-xs text-center sm:text-left w-full">
             <div>
-              <span className="text-slate-500 block text-[10px] uppercase font-semibold">
+              <span className="text-ink-muted block text-[10px] uppercase font-semibold">
                 Student Name
               </span>
-              <span className="text-base font-bold text-[#141B24]">
+              <span className="text-base font-bold text-ink">
                 {card ? card.name : "Loading..."}
               </span>
             </div>
             <div>
-              <span className="text-slate-500 block text-[10px] uppercase font-semibold">
+              <span className="text-ink-muted block text-[10px] uppercase font-semibold">
                 Roll Number
               </span>
-              <span className="font-mono font-bold text-[#1B365D] text-sm">
+              <span className="font-mono font-bold text-accent text-sm">
                 {card ? card.rollNo : "—"}
               </span>
             </div>
             <div className="grid grid-cols-2 gap-2 pt-1">
               <div>
-                <span className="text-slate-500 block text-[10px] uppercase font-semibold">
+                <span className="text-ink-muted block text-[10px] uppercase font-semibold">
                   Course
                 </span>
-                <span className="font-bold text-[#141B24]">
+                <span className="font-bold text-ink">
                   {card ? card.course : "—"}
                 </span>
               </div>
               <div>
-                <span className="text-slate-500 block text-[10px] uppercase font-semibold">
+                <span className="text-ink-muted block text-[10px] uppercase font-semibold">
                   Academic Year
                 </span>
-                <span className="font-bold text-[#141B24]">
+                <span className="font-bold text-ink">
                   {card ? card.year : "—"}
                 </span>
               </div>
               <div>
-                <span className="text-slate-500 block text-[10px] uppercase font-semibold">
+                <span className="text-ink-muted block text-[10px] uppercase font-semibold">
                   Batch
                 </span>
-                <span className="font-mono text-[#141B24]">
+                <span className="font-mono text-ink">
                   {card ? card.batch : "—"}
                 </span>
               </div>
               <div>
-                <span className="text-slate-500 block text-[10px] uppercase font-semibold">
+                <span className="text-ink-muted block text-[10px] uppercase font-semibold">
                   Phone
                 </span>
-                <span className="font-mono text-[#141B24]">
+                <span className="font-mono text-ink">
                   {card ? card.phoneNo : "—"}
                 </span>
               </div>
             </div>
             {card && card.address !== "-" && (
               <div>
-                <span className="text-slate-500 block text-[10px] uppercase font-semibold">
+                <span className="text-ink-muted block text-[10px] uppercase font-semibold">
                   Address
                 </span>
-                <span className="text-slate-700">{card.address}</span>
+                <span className="text-ink">{card.address}</span>
               </div>
             )}
           </div>
         </div>
 
-        <div className="bg-[#F9F8F5] px-6 py-4 border-t border-[#D9D4CA] flex flex-col sm:flex-row items-center justify-between gap-2 text-xs">
-          <span className="font-mono font-bold text-[#141B24] tracking-wider">
+        <div className="bg-surface-muted px-6 py-4 border-t border-line flex flex-col sm:flex-row items-center justify-between gap-2 text-xs">
+          <span className="font-mono font-bold text-ink tracking-wider">
             REG-ID: {card ? card.rollNo : "—"}
           </span>
-          <span className="text-[11px] text-slate-600">
+          <span className="text-[11px] text-ink-muted">
             Issuing Authority: Controller of Examinations &bull; ABC Institute
           </span>
         </div>
@@ -219,13 +216,13 @@ export default function IDCardPage() {
       <div className="flex flex-wrap justify-center gap-3">
         <Link
           href="/student/profile"
-          className="px-4 py-2.5 text-xs font-bold border border-[#D9D4CA] bg-white text-[#141B24] rounded-sm hover:border-[#1B365D]"
+          className="erp-btn-secondary px-4 py-2.5 text-xs font-bold"
         >
           Update Photo &amp; Contact
         </Link>
         <button
           type="button"
-          onClick={handleDownloadPdf}
+          onClick={() => void handleDownloadPdf()}
           disabled={downloading}
           className="erp-btn-primary px-5 py-2.5 text-xs font-bold disabled:opacity-50"
         >

@@ -40,10 +40,18 @@ export function PortalShell({
   });
 
   useEffect(() => {
+    const onUnauthorized = () => {
+      clearAuthToken();
+      router.replace("/login");
+    };
+    window.addEventListener("edusphere:unauthorized", onUnauthorized);
+
     const token = getAuthToken();
     if (!token) {
       router.push("/login");
-      return;
+      return () => {
+        window.removeEventListener("edusphere:unauthorized", onUnauthorized);
+      };
     }
 
     const stored = readSessionUser<{
@@ -68,6 +76,19 @@ export function PortalShell({
     authApi
       .me()
       .then((me) => {
+        const accountRole = (me.role || "").toLowerCase() as UserRole;
+        const allowedRoles: UserRole[] = [
+          "student",
+          "faculty",
+          "admin",
+          "hod",
+          "accountant",
+          "librarian",
+        ];
+        if (allowedRoles.includes(accountRole) && accountRole !== role) {
+          router.replace(`/${accountRole}`);
+          return;
+        }
         setActiveUser({
           id: String(me.userId),
           name: me.name,
@@ -83,10 +104,14 @@ export function PortalShell({
         clearAuthToken();
         router.push("/login");
       });
+
+    return () => {
+      window.removeEventListener("edusphere:unauthorized", onUnauthorized);
+    };
   }, [router, role]);
 
   return (
-    <div className="min-h-screen bg-[#F4F2ED] text-[#141B24]">
+    <div className="min-h-screen bg-canvas text-ink">
       <Sidebar
         role={role}
         user={activeUser}

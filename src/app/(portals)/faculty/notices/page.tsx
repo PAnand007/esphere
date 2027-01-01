@@ -6,9 +6,10 @@ import {
   CalendarIcon,
   ShieldCheckIcon,
   ArrowDownTrayIcon,
-  XMarkIcon,
 } from "@/components/Icons";
 import { facultyApi } from "@/lib/api";
+import { Modal } from "@/components/ui/Modal";
+import { StatusBanner } from "@/components/ui/StatusBanner";
 
 interface FacultyNotice {
   id: number;
@@ -25,9 +26,12 @@ interface FacultyNotice {
 export default function FacultyNoticesPage() {
   const [notices, setNotices] = useState<FacultyNotice[]>([]);
   const [loaded, setLoaded] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [filterCategory, setFilterCategory] = useState<string>("ALL");
   const [searchQuery, setSearchQuery] = useState("");
-  const [previewNotice, setPreviewNotice] = useState<FacultyNotice | null>(null);
+  const [previewNotice, setPreviewNotice] = useState<FacultyNotice | null>(
+    null
+  );
 
   useEffect(() => {
     facultyApi
@@ -35,21 +39,31 @@ export default function FacultyNoticesPage() {
       .then((data) => {
         if (Array.isArray(data)) setNotices(data);
       })
-      .catch(() => {
+      .catch((err: unknown) => {
+        setErrorMsg(
+          err instanceof Error
+            ? err.message
+            : "Could not load faculty notices."
+        );
       })
       .finally(() => setLoaded(true));
   }, []);
 
   const handleAcknowledge = async (id: number) => {
+    setErrorMsg(null);
     try {
       const updated = await facultyApi.acknowledgeNotice(id);
       setNotices((prev) => prev.map((n) => (n.id === id ? updated : n)));
-    } catch {
+    } catch (err: unknown) {
+      setErrorMsg(
+        err instanceof Error ? err.message : "Could not acknowledge circular."
+      );
     }
   };
 
   const filteredNotices = notices.filter((n) => {
-    const matchesCategory = filterCategory === "ALL" || n.category === filterCategory;
+    const matchesCategory =
+      filterCategory === "ALL" || n.category === filterCategory;
     const matchesSearch =
       n.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
       n.summary.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -60,134 +74,131 @@ export default function FacultyNoticesPage() {
   const getBadgeStyle = (category: FacultyNotice["category"]) => {
     switch (category) {
       case "DUTY":
-        return "bg-rose-100 text-rose-800 border-rose-200";
-      case "MEETING":
-        return "bg-purple-100 text-purple-800 border-purple-200";
+        return "erp-stamp-err";
       case "EXAM":
-        return "bg-amber-100 text-amber-800 border-amber-200";
-      case "CIRCULAR":
-        return "bg-blue-100 text-blue-800 border-blue-200";
+        return "erp-stamp-warn";
+      default:
+        return "erp-stamp-accent";
     }
   };
 
   return (
     <div className="space-y-6">
-      <div className="bg-white p-6 rounded border border-[#D9D4CA] flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+      <div className="erp-panel p-5 sm:p-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold text-[#141B24] tracking-tight">
-            Faculty Circulars &amp; Department Notices
+          <h1 className="text-xl sm:text-2xl font-bold text-ink tracking-tight">
+            Department Notices
           </h1>
-          <p className="text-xs sm:text-sm text-slate-500 mt-1">
-            Official communications, invigilation duties, and academic deadlines.
+          <p className="text-xs sm:text-sm text-ink-muted mt-1">
+            Official circulars, duty assignments, and meeting schedules
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          <span className="text-xs font-semibold px-3 py-1.5 bg-slate-100 text-slate-700 rounded border border-[#D9D4CA]">
-            {notices.filter((n) => !n.acknowledged).length} Pending Acknowledgments
-          </span>
+        <div className="text-xs font-mono font-semibold text-ink-muted">
+          {notices.filter((n) => !n.acknowledged).length} unacknowledged
         </div>
       </div>
 
-      <div className="bg-white p-4 rounded border border-[#D9D4CA] flex flex-col sm:flex-row gap-3 items-center justify-between">
-        <div className="flex items-center gap-2 overflow-x-auto w-full sm:w-auto pb-1 sm:pb-0">
+      {errorMsg && <StatusBanner tone="err">{errorMsg}</StatusBanner>}
+
+      <div className="erp-panel p-4 flex flex-col sm:flex-row gap-3 items-center justify-between">
+        <div
+          className="flex items-center gap-2 overflow-x-auto w-full sm:w-auto pb-1 sm:pb-0"
+          role="group"
+          aria-label="Filter notices by category"
+        >
           {["ALL", "DUTY", "MEETING", "EXAM", "CIRCULAR"].map((cat) => (
             <button
               key={cat}
               type="button"
+              aria-pressed={filterCategory === cat}
               onClick={() => setFilterCategory(cat)}
-              className={`text-xs font-bold px-3 py-1.5 rounded border transition-colors cursor-pointer ${
+              className={`text-xs font-bold px-3 py-1.5 rounded-sm border cursor-pointer ${
                 filterCategory === cat
-                  ? "bg-[#1B365D] text-white border-[#1B365D]"
-                  : "bg-white text-slate-600 border-[#D9D4CA] hover:bg-[#F9F8F5]"
+                  ? "bg-accent text-white border-accent"
+                  : "bg-surface text-ink-muted border-line hover:bg-surface-muted hover:text-ink"
               }`}
             >
-              {cat === "ALL" ? "All Circulars" : cat}
+              {cat === "ALL" ? "All" : cat}
             </button>
           ))}
         </div>
 
         <div className="relative w-full sm:w-72">
-          <MagnifyingGlassIcon className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+          <MagnifyingGlassIcon className="w-4 h-4 text-ink-muted absolute left-3 top-2.5" />
           <input
+            aria-label="Search circulars or duties"
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search circulars, duties..."
-            className="w-full text-xs bg-[#F9F8F5] border border-[#D9D4CA] rounded pl-9 pr-3 py-2 text-[#141B24] focus:outline-hidden focus:bg-white focus:ring-2 focus:ring-[#1B365D]"
+            placeholder="Search circulars or duties..."
+            className="erp-input text-xs pl-9"
           />
         </div>
       </div>
 
-      <div className="space-y-3">
+      <div className="erp-ledger divide-y divide-line-subtle">
         {filteredNotices.map((notice) => (
           <div
             key={notice.id}
-            className={`bg-white rounded border p-5 hover: ${
-              notice.urgent ? "border-l-4 border-l-rose-500 border-[#D9D4CA]" : "border-[#D9D4CA]"
-            }`}
+            className={`p-5 ${notice.urgent ? "border-l-4 border-l-err" : ""}`}
           >
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div className="flex items-center gap-2 flex-wrap">
-                <span
-                  className={`text-[11px] font-bold px-2 py-0.5 rounded border uppercase tracking-wider ${getBadgeStyle(
-                    notice.category
-                  )}`}
-                >
+                <span className={`erp-stamp ${getBadgeStyle(notice.category)}`}>
                   {notice.category}
                 </span>
 
                 {notice.urgent && (
-                  <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-rose-500 text-white">
-                    Action Required
-                  </span>
+                  <span className="erp-stamp erp-stamp-err">Urgent</span>
                 )}
 
-                <span className="text-xs text-slate-400 flex items-center gap-1 font-medium">
+                <span className="text-xs text-ink-muted flex items-center gap-1 font-mono">
                   <CalendarIcon className="w-3.5 h-3.5" />
                   {notice.date}
                 </span>
               </div>
 
-              <span className="text-xs font-semibold text-slate-500">
-                Issued by: <span className="text-slate-800">{notice.issuedBy}</span>
+              <span className="text-xs text-ink-muted">
+                Issued by:{" "}
+                <strong className="text-ink">{notice.issuedBy}</strong>
               </span>
             </div>
 
-            <h2 className="text-base font-bold text-[#141B24] mt-2">
+            <h2 className="text-base font-bold text-ink mt-2">
               {notice.title}
             </h2>
 
-            <p className="text-xs text-slate-600 mt-2 leading-relaxed">
+            <p className="text-xs text-ink-muted mt-1.5 leading-relaxed">
               {notice.summary}
             </p>
 
-            <div className="mt-4 pt-3 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="mt-4 pt-3 border-t border-line-subtle flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               {notice.attachmentName ? (
                 <button
                   type="button"
                   onClick={() => setPreviewNotice(notice)}
-                  className="flex items-center gap-1.5 text-xs text-[#1B365D] hover:text-blue-800 font-medium cursor-pointer"
+                  className="flex items-center gap-1.5 text-xs text-accent underline hover:no-underline font-medium cursor-pointer"
                 >
                   <ArrowDownTrayIcon className="w-4 h-4" />
                   <span>{notice.attachmentName}</span>
                 </button>
               ) : (
-                <span className="text-xs text-slate-400">No attachments</span>
+                <span className="text-xs text-ink-muted">No attachments</span>
               )}
 
-              <div className="flex items-center gap-2">
+              <div>
                 {notice.acknowledged ? (
-                  <span className="text-xs font-bold text-emerald-700 bg-emerald-50 px-3 py-1 rounded-md border border-emerald-200 flex items-center gap-1">
-                    <ShieldCheckIcon className="w-4 h-4 text-emerald-600" />
+                  <span className="erp-stamp erp-stamp-ok inline-flex items-center gap-1">
+                    <ShieldCheckIcon className="w-3.5 h-3.5" />
                     Acknowledged
                   </span>
                 ) : (
                   <button
                     type="button"
-                    onClick={() => handleAcknowledge(notice.id)}
-                    className="text-xs font-bold px-3 py-1.5 bg-[#1B365D] text-white rounded-md hover:bg-[#142947] transition-colors cursor-pointer"
+                    onClick={() => void handleAcknowledge(notice.id)}
+                    className="erp-btn-primary text-xs font-bold px-3 py-1.5"
                   >
-                    Mark Acknowledged
+                    Acknowledge
                   </button>
                 )}
               </div>
@@ -196,51 +207,47 @@ export default function FacultyNoticesPage() {
         ))}
 
         {filteredNotices.length === 0 && (
-          <div className="bg-white p-8 rounded border border-[#D9D4CA] text-center text-slate-500 text-xs">
-            {loaded ? "No notices match your current filters." : "Loading faculty notices..."}
+          <div className="p-8 text-center text-ink-muted text-xs">
+            {loaded
+              ? "No notices match your current filters."
+              : "Loading faculty notices..."}
           </div>
         )}
       </div>
 
-      {previewNotice && (
-        <div className="fixed inset-0 bg-[#141B24]/45 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded border border-[#D9D4CA] max-w-md w-full overflow-hidden">
-            <div className="p-4 border-b border-[#D9D4CA] flex items-center justify-between bg-[#F9F8F5]">
-              <h2 className="text-sm font-bold text-[#141B24]">{previewNotice.attachmentName}</h2>
+      <Modal
+        open={Boolean(previewNotice)}
+        onClose={() => setPreviewNotice(null)}
+        title={previewNotice?.attachmentName || "Circular Attachment"}
+      >
+        {previewNotice && (
+          <div className="p-5 space-y-3 text-xs">
+            <div className="font-bold text-ink">{previewNotice.title}</div>
+            <div className="text-ink-muted">
+              Issued by {previewNotice.issuedBy} &bull; {previewNotice.date}
+            </div>
+            <p className="text-ink leading-relaxed erp-panel-muted p-3">
+              {previewNotice.summary}
+            </p>
+            <div className="flex justify-end gap-2 pt-2">
               <button
                 type="button"
                 onClick={() => setPreviewNotice(null)}
-                className="text-slate-400 hover:text-slate-600 p-1 cursor-pointer"
+                className="erp-btn-secondary px-4 py-2 font-semibold"
               >
-                <XMarkIcon className="w-5 h-5" />
+                Close
+              </button>
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="erp-btn-primary px-4 py-2 font-bold"
+              >
+                Print Circular
               </button>
             </div>
-            <div className="p-5 space-y-3 text-xs">
-              <div className="font-bold text-[#141B24]">{previewNotice.title}</div>
-              <div className="text-slate-500">Issued by {previewNotice.issuedBy} &bull; {previewNotice.date}</div>
-              <p className="text-slate-700 leading-relaxed bg-[#F9F8F5] p-3 rounded border border-[#D9D4CA]">
-                {previewNotice.summary}
-              </p>
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setPreviewNotice(null)}
-                  className="px-4 py-2 font-semibold text-slate-600 hover:bg-slate-100 rounded cursor-pointer"
-                >
-                  Close
-                </button>
-                <button
-                  type="button"
-                  onClick={() => window.print()}
-                  className="px-4 py-2 font-bold bg-[#1B365D] text-white rounded hover:bg-[#142947] cursor-pointer"
-                >
-                  Print / Save PDF
-                </button>
-              </div>
-            </div>
           </div>
-        </div>
-      )}
+        )}
+      </Modal>
     </div>
   );
 }

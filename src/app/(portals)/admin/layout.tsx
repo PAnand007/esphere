@@ -9,8 +9,8 @@ export default function AdminLayout({
   return (
     <PortalShell
       role="admin"
-      headerTitle="College ERP Central Administration"
-      headerSubtitle="Master Academic & Institutional Control Panel"
+      headerTitle="Central Administration"
+      headerSubtitle="Institutional Records & Operations"
     >
       {children}
     </PortalShell>

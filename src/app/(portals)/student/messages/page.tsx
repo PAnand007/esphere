@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { studentApi } from "@/lib/api";
+import { StatusBanner } from "@/components/ui/StatusBanner";
 
 interface MessageRow {
   id: number;
@@ -15,6 +16,7 @@ interface MessageRow {
 export default function MessagesPage() {
   const [messages, setMessages] = useState<MessageRow[]>([]);
   const [loaded, setLoaded] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [filter, setFilter] = useState<"ALL" | "UNREAD">("ALL");
 
   useEffect(() => {
@@ -24,78 +26,130 @@ export default function MessagesPage() {
         if (Array.isArray(data)) {
           setMessages(data);
         }
-      } catch {
+      } catch (err: unknown) {
+        setErrorMsg(
+          err instanceof Error ? err.message : "Could not load messages."
+        );
       } finally {
         setLoaded(true);
       }
     }
-    loadMessages();
+    void loadMessages();
   }, []);
 
   const markRead = async (id: number) => {
+    setErrorMsg(null);
     try {
       await studentApi.markMessageRead(id);
-      setMessages((prev) => prev.map((m) => (m.id === id ? { ...m, unread: false } : m)));
-    } catch {
+      setMessages((prev) =>
+        prev.map((m) => (m.id === id ? { ...m, unread: false } : m))
+      );
+    } catch (err: unknown) {
+      setErrorMsg(
+        err instanceof Error ? err.message : "Could not update message status."
+      );
     }
   };
 
-  const visible = filter === "UNREAD" ? messages.filter((m) => m.unread) : messages;
+  const removeMessage = async (id: number) => {
+    setErrorMsg(null);
+    try {
+      await studentApi.deleteMessage(id);
+      setMessages((prev) => prev.filter((m) => m.id !== id));
+    } catch (err: unknown) {
+      setErrorMsg(
+        err instanceof Error ? err.message : "Could not delete message."
+      );
+    }
+  };
+
+  const visible =
+    filter === "UNREAD" ? messages.filter((m) => m.unread) : messages;
 
   return (
     <div className="space-y-6">
-      <div className="bg-white p-6 rounded border border-[#D9D4CA] flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+      <div className="erp-panel p-5 sm:p-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold text-[#141B24] tracking-tight">
-            Messages &amp; Academic Inbox
+          <h1 className="text-xl sm:text-2xl font-bold text-ink tracking-tight">
+            Messages
           </h1>
-          <p className="text-xs sm:text-sm text-slate-500 mt-1">
-            Direct alerts from professors, exam cell, and department coordinators (click a message to mark read)
+          <p className="text-xs sm:text-sm text-ink-muted mt-1">
+            Course, examination, and department messages
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex gap-2" role="group" aria-label="Filter messages">
           {(["ALL", "UNREAD"] as const).map((tab) => (
             <button
               key={tab}
               type="button"
+              aria-pressed={filter === tab}
               onClick={() => setFilter(tab)}
-              className={`px-3 py-1.5 rounded text-xs font-bold border cursor-pointer ${
-                filter === tab ? "bg-[#1B365D] text-white border-[#1B365D]" : "bg-white text-slate-600 border-[#D9D4CA]"
+              className={`px-3 py-1.5 rounded-sm text-xs font-bold border cursor-pointer ${
+                filter === tab
+                  ? "bg-accent text-white border-accent"
+                  : "bg-surface text-ink-muted border-line hover:bg-surface-muted hover:text-ink"
               }`}
             >
-              {tab === "ALL" ? "All" : `Unread (${messages.filter((m) => m.unread).length})`}
+              {tab === "ALL"
+                ? `All (${messages.length})`
+                : `Unread (${messages.filter((m) => m.unread).length})`}
             </button>
           ))}
         </div>
       </div>
 
-      <div className="space-y-3">
+      {errorMsg && <StatusBanner tone="err">{errorMsg}</StatusBanner>}
+
+      <div className="erp-ledger divide-y divide-line-subtle">
         {visible.map((m) => (
           <div
             key={m.id}
-            onClick={() => markRead(m.id)}
-            className={`p-5 rounded border transition cursor-pointer ${
-              m.unread
-                ? "bg-white border-blue-300 ring-1 ring-blue-100"
-                : "bg-white border-[#D9D4CA] hover:border-slate-300"
+            className={`p-5 ${
+              m.unread ? "border-l-4 border-l-accent bg-surface-muted/50" : ""
             }`}
           >
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <span className="text-xs font-bold text-[#141B24]">{m.sender}</span>
+                <span className="text-xs font-bold text-ink">{m.sender}</span>
                 {m.unread && (
-                  <span className="w-2 h-2 rounded-sm bg-[#1B365D] inline-block"></span>
+                  <span className="erp-stamp erp-stamp-accent">Unread</span>
                 )}
               </div>
-              <span className="text-[11px] text-slate-400 font-mono">{m.time}</span>
+              <span className="text-[11px] text-ink-muted font-mono">
+                {m.time}
+              </span>
             </div>
-            <h2 className="text-xs font-bold text-blue-900 mt-1">{m.title}</h2>
-            <p className="text-xs text-slate-600 mt-1 leading-relaxed">{m.body}</p>
+            <h2 className="text-xs font-bold text-accent mt-1.5">{m.title}</h2>
+            <p className="text-xs text-ink-muted mt-1 leading-relaxed">
+              {m.body}
+            </p>
+            <div className="mt-3 flex items-center gap-3">
+              {m.unread && (
+                <button
+                  type="button"
+                  onClick={() => void markRead(m.id)}
+                  className="text-xs font-semibold text-accent underline hover:no-underline cursor-pointer"
+                >
+                  Mark as read
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => void removeMessage(m.id)}
+                className="text-xs font-semibold text-err underline hover:no-underline cursor-pointer"
+              >
+                Delete
+              </button>
+            </div>
           </div>
         ))}
         {visible.length === 0 && (
-          <div className="bg-white p-8 rounded border border-[#D9D4CA] text-center text-xs text-slate-500">
-            {loaded ? (filter === "UNREAD" ? "No unread messages." : "Inbox is empty.") : "Loading messages..."}
+          <div className="p-8 text-center text-xs text-ink-muted">
+            {loaded
+              ? filter === "UNREAD"
+                ? "No unread messages."
+                : "No messages in inbox."
+              : "Loading messages..."}
           </div>
         )}
       </div>

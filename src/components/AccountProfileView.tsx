@@ -12,7 +12,7 @@ import {
   LeaveRecord,
   LeaveType,
 } from "@/lib/api";
-import { CheckIcon } from "@/components/Icons";
+import { StatusBanner } from "@/components/ui/StatusBanner";
 
 interface AccountProfileViewProps {
   role: UserRole;
@@ -40,7 +40,6 @@ interface StudentProfileSummary {
 
 function isSafeImageUrl(raw: string): boolean {
   const val = raw.trim();
-  if (!val) return false;
   return (
     val.startsWith("https://") ||
     val.startsWith("http://") ||
@@ -207,9 +206,7 @@ export function AccountProfileView({ role }: AccountProfileViewProps) {
       setNotice({
         type: "err",
         text:
-          err instanceof Error
-            ? err.message
-            : "Could not change password.",
+          err instanceof Error ? err.message : "Could not change password.",
       });
     } finally {
       setPasswordSaving(false);
@@ -254,10 +251,7 @@ export function AccountProfileView({ role }: AccountProfileViewProps) {
     } catch (err: unknown) {
       setNotice({
         type: "err",
-        text:
-          err instanceof Error
-            ? err.message
-            : "Could not refresh session.",
+        text: err instanceof Error ? err.message : "Could not refresh session.",
       });
     } finally {
       setRefreshingSession(false);
@@ -327,7 +321,7 @@ export function AccountProfileView({ role }: AccountProfileViewProps) {
     <div className="space-y-6">
       <div className="erp-panel p-5 sm:p-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div className="flex items-center gap-4">
-          <div className="w-14 h-14 bg-[#1B365D] text-white border border-[#D9D4CA] rounded-sm flex items-center justify-center font-bold text-base shrink-0 overflow-hidden">
+          <div className="w-14 h-14 bg-accent text-white border border-line rounded-sm flex items-center justify-center font-bold text-base shrink-0 overflow-hidden">
             {showPhoto ? (
               <Image
                 src={photoUrl.trim()}
@@ -343,10 +337,10 @@ export function AccountProfileView({ role }: AccountProfileViewProps) {
             )}
           </div>
           <div>
-            <h1 className="text-xl sm:text-2xl font-bold text-[#141B24] tracking-tight">
+            <h1 className="text-xl sm:text-2xl font-bold text-ink tracking-tight">
               {loading ? "Account Profile" : me?.name || "Account Profile"}
             </h1>
-            <p className="text-xs sm:text-sm text-slate-600 mt-1">
+            <p className="text-xs sm:text-sm text-ink-muted mt-1">
               {loading
                 ? "Loading account record..."
                 : `${(me?.role || role).toUpperCase()} • ${
@@ -360,93 +354,74 @@ export function AccountProfileView({ role }: AccountProfileViewProps) {
           {role === "student" && (
             <Link
               href="/student/idcard"
-              className="text-xs font-semibold px-3 py-2 border border-[#D9D4CA] bg-[#F9F8F5] text-[#141B24] rounded-sm hover:border-[#1B365D]"
+              className="erp-btn-secondary text-xs font-semibold px-3 py-2"
             >
               Open ID Card
             </Link>
           )}
           <button
             type="button"
-            onClick={handleRefreshSession}
+            onClick={() => void handleRefreshSession()}
             disabled={refreshingSession || loading}
-            className="text-xs font-semibold px-3 py-2 bg-[#1B365D] text-white rounded-sm hover:bg-[#142947] disabled:opacity-50 cursor-pointer"
+            className="erp-btn-primary text-xs font-semibold px-3 py-2 disabled:opacity-50"
           >
             {refreshingSession ? "Refreshing..." : "Refresh Session"}
           </button>
         </div>
       </div>
 
-      {notice && (
-        <div
-          className={`p-3.5 rounded-sm border text-xs font-semibold flex items-center gap-2 ${
-            notice.type === "ok"
-              ? "bg-emerald-50 border-emerald-200 text-emerald-900"
-              : "bg-red-50 border-red-200 text-red-900"
-          }`}
-        >
-          {notice.type === "ok" && (
-            <CheckIcon className="w-4 h-4 text-emerald-700 shrink-0" />
-          )}
-          <span>{notice.text}</span>
-        </div>
-      )}
+      {notice && <StatusBanner tone={notice.type}>{notice.text}</StatusBanner>}
 
-      {loadError && (
-        <div className="p-3.5 rounded-sm border border-red-200 bg-red-50 text-red-900 text-xs font-semibold">
-          {loadError}
-        </div>
-      )}
+      {loadError && <StatusBanner tone="err">{loadError}</StatusBanner>}
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <div className="lg:col-span-6 erp-panel p-5 sm:p-6 space-y-4">
-          <div className="pb-3 border-b border-[#ECE9E2] flex items-center justify-between">
-            <h2 className="text-sm font-bold text-[#141B24] uppercase tracking-wide">
+          <div className="pb-3 border-b border-line-subtle flex items-center justify-between">
+            <h2 className="text-sm font-bold text-ink uppercase tracking-wide">
               Identity Record
             </h2>
-            <span className="text-xs font-mono text-slate-600">
+            <span className="text-xs font-mono text-ink-muted">
               {me?.identifier || "-"}
             </span>
           </div>
 
           <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
             <div className="erp-panel-muted p-3">
-              <dt className="text-[11px] font-semibold text-slate-500 uppercase">
+              <dt className="text-[11px] font-semibold text-ink-muted uppercase">
                 Full Name
               </dt>
-              <dd className="mt-1 font-bold text-[#141B24]">
-                {me?.name || "—"}
-              </dd>
+              <dd className="mt-1 font-bold text-ink">{me?.name || "—"}</dd>
             </div>
             <div className="erp-panel-muted p-3">
-              <dt className="text-[11px] font-semibold text-slate-500 uppercase">
+              <dt className="text-[11px] font-semibold text-ink-muted uppercase">
                 Account Role
               </dt>
-              <dd className="mt-1 font-bold text-[#1B365D]">
+              <dd className="mt-1 font-bold text-accent">
                 {(me?.role || role).toUpperCase()}
               </dd>
             </div>
             <div className="erp-panel-muted p-3">
-              <dt className="text-[11px] font-semibold text-slate-500 uppercase">
+              <dt className="text-[11px] font-semibold text-ink-muted uppercase">
                 Registered Email
               </dt>
-              <dd className="mt-1 font-mono text-[#141B24] break-all">
+              <dd className="mt-1 font-mono text-ink break-all">
                 {me?.email || "—"}
               </dd>
             </div>
             <div className="erp-panel-muted p-3">
-              <dt className="text-[11px] font-semibold text-slate-500 uppercase">
+              <dt className="text-[11px] font-semibold text-ink-muted uppercase">
                 Email Confirmation
               </dt>
               <dd className="mt-1 flex items-center justify-between gap-2">
-                <span className="font-bold text-[#141B24]">
+                <span className="font-bold text-ink">
                   {me?.emailVerified === false ? "Unverified" : "Confirmed"}
                 </span>
                 {me?.emailVerified === false && (
                   <button
                     type="button"
-                    onClick={handleResendVerification}
+                    onClick={() => void handleResendVerification()}
                     disabled={verifying}
-                    className="text-[11px] font-semibold text-[#1B365D] underline hover:no-underline cursor-pointer"
+                    className="text-[11px] font-semibold text-accent underline hover:no-underline cursor-pointer"
                   >
                     {verifying ? "Sending..." : "Send verification email"}
                   </button>
@@ -454,18 +429,20 @@ export function AccountProfileView({ role }: AccountProfileViewProps) {
               </dd>
             </div>
             <div className="erp-panel-muted p-3">
-              <dt className="text-[11px] font-semibold text-slate-500 uppercase">
+              <dt className="text-[11px] font-semibold text-ink-muted uppercase">
                 Department
               </dt>
-              <dd className="mt-1 font-semibold text-[#141B24]">
-                {studentSummary?.branch || me?.department || "General Administration"}
+              <dd className="mt-1 font-semibold text-ink">
+                {studentSummary?.branch ||
+                  me?.department ||
+                  "General Administration"}
               </dd>
             </div>
             <div className="erp-panel-muted p-3">
-              <dt className="text-[11px] font-semibold text-slate-500 uppercase">
+              <dt className="text-[11px] font-semibold text-ink-muted uppercase">
                 {role === "student" ? "Program & Term" : "Employee Code"}
               </dt>
-              <dd className="mt-1 font-semibold text-[#141B24]">
+              <dd className="mt-1 font-semibold text-ink">
                 {role === "student"
                   ? `${studentSummary?.courseName || "-"} • ${
                       studentSummary?.semesterLabel || "-"
@@ -478,16 +455,16 @@ export function AccountProfileView({ role }: AccountProfileViewProps) {
           {role === "student" && (
             <form
               onSubmit={handleSaveStudentProfile}
-              className="pt-4 border-t border-[#ECE9E2] space-y-3 text-xs"
+              className="pt-4 border-t border-line-subtle space-y-3 text-xs"
             >
-              <h3 className="text-xs font-bold text-[#141B24] uppercase tracking-wide">
+              <h3 className="text-xs font-bold text-ink uppercase tracking-wide">
                 Contact and Photo Record
               </h3>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label
                     htmlFor="profile-phone"
-                    className="block text-[11px] font-bold text-slate-700 uppercase mb-1"
+                    className="block text-[11px] font-bold text-ink-muted uppercase mb-1"
                   >
                     Phone Number
                   </label>
@@ -497,13 +474,13 @@ export function AccountProfileView({ role }: AccountProfileViewProps) {
                     value={phoneNo}
                     onChange={(e) => setPhoneNo(e.target.value)}
                     placeholder="+91 9876543210"
-                    className="w-full border border-[#D9D4CA] rounded-sm px-3 py-2 bg-white text-[#141B24]"
+                    className="erp-input text-xs"
                   />
                 </div>
                 <div>
                   <label
                     htmlFor="profile-dob"
-                    className="block text-[11px] font-bold text-slate-700 uppercase mb-1"
+                    className="block text-[11px] font-bold text-ink-muted uppercase mb-1"
                   >
                     Date of Birth
                   </label>
@@ -512,7 +489,7 @@ export function AccountProfileView({ role }: AccountProfileViewProps) {
                     type="date"
                     value={dateOfBirth}
                     onChange={(e) => setDateOfBirth(e.target.value)}
-                    className="w-full border border-[#D9D4CA] rounded-sm px-3 py-2 bg-white text-[#141B24]"
+                    className="erp-input text-xs"
                   />
                 </div>
               </div>
@@ -520,7 +497,7 @@ export function AccountProfileView({ role }: AccountProfileViewProps) {
               <div>
                 <label
                   htmlFor="profile-photo-url"
-                  className="block text-[11px] font-bold text-slate-700 uppercase mb-1"
+                  className="block text-[11px] font-bold text-ink-muted uppercase mb-1"
                 >
                   ID Card Photo URL
                 </label>
@@ -533,14 +510,14 @@ export function AccountProfileView({ role }: AccountProfileViewProps) {
                     setPhotoBroken(false);
                   }}
                   placeholder="https://example.com/photo.jpg"
-                  className="w-full border border-[#D9D4CA] rounded-sm px-3 py-2 bg-white text-[#141B24]"
+                  className="erp-input text-xs"
                 />
               </div>
 
               <div>
                 <label
                   htmlFor="profile-address"
-                  className="block text-[11px] font-bold text-slate-700 uppercase mb-1"
+                  className="block text-[11px] font-bold text-ink-muted uppercase mb-1"
                 >
                   Permanent Address
                 </label>
@@ -550,7 +527,7 @@ export function AccountProfileView({ role }: AccountProfileViewProps) {
                   value={address}
                   onChange={(e) => setAddress(e.target.value)}
                   placeholder="Enter current street address and city"
-                  className="w-full border border-[#D9D4CA] rounded-sm px-3 py-2 bg-white text-[#141B24]"
+                  className="erp-input text-xs"
                 />
               </div>
 
@@ -558,7 +535,7 @@ export function AccountProfileView({ role }: AccountProfileViewProps) {
                 <button
                   type="submit"
                   disabled={profileSaving || loading}
-                  className="px-4 py-2 text-xs font-bold bg-[#1B365D] text-white rounded-sm hover:bg-[#142947] disabled:opacity-50 cursor-pointer"
+                  className="erp-btn-primary px-4 py-2 text-xs font-bold disabled:opacity-50"
                 >
                   {profileSaving ? "Saving..." : "Save Profile"}
                 </button>
@@ -568,14 +545,14 @@ export function AccountProfileView({ role }: AccountProfileViewProps) {
         </div>
 
         <div className="lg:col-span-6 erp-panel p-5 sm:p-6 space-y-4">
-          <div className="pb-3 border-b border-[#ECE9E2] flex items-center justify-between">
-            <h2 className="text-sm font-bold text-[#141B24] uppercase tracking-wide">
+          <div className="pb-3 border-b border-line-subtle flex items-center justify-between">
+            <h2 className="text-sm font-bold text-ink uppercase tracking-wide">
               Password Security
             </h2>
             <button
               type="button"
               onClick={() => setShowPasswords((v) => !v)}
-              className="text-xs font-semibold text-[#1B365D] underline hover:no-underline cursor-pointer"
+              className="text-xs font-semibold text-accent underline hover:no-underline cursor-pointer"
             >
               {showPasswords ? "Hide" : "Show"}
             </button>
@@ -585,7 +562,7 @@ export function AccountProfileView({ role }: AccountProfileViewProps) {
             <div>
               <label
                 htmlFor="current-password"
-                className="block text-[11px] font-bold text-slate-700 uppercase mb-1"
+                className="block text-[11px] font-bold text-ink-muted uppercase mb-1"
               >
                 Current Password
               </label>
@@ -595,7 +572,7 @@ export function AccountProfileView({ role }: AccountProfileViewProps) {
                 required
                 value={currentPassword}
                 onChange={(e) => setCurrentPassword(e.target.value)}
-                className="w-full border border-[#D9D4CA] rounded-sm px-3 py-2 bg-white text-[#141B24]"
+                className="erp-input text-xs"
               />
             </div>
 
@@ -603,7 +580,7 @@ export function AccountProfileView({ role }: AccountProfileViewProps) {
               <div>
                 <label
                   htmlFor="new-password"
-                  className="block text-[11px] font-bold text-slate-700 uppercase mb-1"
+                  className="block text-[11px] font-bold text-ink-muted uppercase mb-1"
                 >
                   New Password
                 </label>
@@ -614,13 +591,13 @@ export function AccountProfileView({ role }: AccountProfileViewProps) {
                   minLength={6}
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
-                  className="w-full border border-[#D9D4CA] rounded-sm px-3 py-2 bg-white text-[#141B24]"
+                  className="erp-input text-xs"
                 />
               </div>
               <div>
                 <label
                   htmlFor="confirm-password"
-                  className="block text-[11px] font-bold text-slate-700 uppercase mb-1"
+                  className="block text-[11px] font-bold text-ink-muted uppercase mb-1"
                 >
                   Confirm New Password
                 </label>
@@ -631,20 +608,20 @@ export function AccountProfileView({ role }: AccountProfileViewProps) {
                   minLength={6}
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
-                  className="w-full border border-[#D9D4CA] rounded-sm px-3 py-2 bg-white text-[#141B24]"
+                  className="erp-input text-xs"
                 />
               </div>
             </div>
 
-            <p className="text-[11px] text-slate-600">
-              Password change revokes older sessions immediately and keeps this browser signed in.
+            <p className="text-[11px] text-ink-muted">
+              Changing your password revokes older sessions immediately while keeping this browser signed in.
             </p>
 
             <div className="flex justify-end pt-1">
               <button
                 type="submit"
                 disabled={passwordSaving || loading}
-                className="px-4 py-2 text-xs font-bold bg-[#1B365D] text-white rounded-sm hover:bg-[#142947] disabled:opacity-50 cursor-pointer"
+                className="erp-btn-primary px-4 py-2 text-xs font-bold disabled:opacity-50"
               >
                 {passwordSaving ? "Updating..." : "Update Password"}
               </button>
@@ -653,22 +630,22 @@ export function AccountProfileView({ role }: AccountProfileViewProps) {
         </div>
       </div>
 
-      <div className="erp-panel overflow-hidden">
-        <div className="p-4 sm:p-5 bg-[#F9F8F5] border-b border-[#D9D4CA] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+      <div className="erp-ledger">
+        <div className="p-4 sm:p-5 bg-surface-muted border-b border-line flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
-            <h2 className="text-sm font-bold text-[#141B24] uppercase tracking-wide">
+            <h2 className="text-sm font-bold text-ink uppercase tracking-wide">
               Leave Requests
             </h2>
-            <p className="text-xs text-slate-600 mt-0.5">
+            <p className="text-xs text-ink-muted mt-0.5">
               Submit leave applications to the department office and track decision status.
             </p>
           </div>
-          <span className="text-xs font-mono text-slate-600">
+          <span className="text-xs font-mono text-ink-muted">
             {leaves.length} total
           </span>
         </div>
 
-        <div className="p-4 sm:p-5 border-b border-[#ECE9E2] bg-white">
+        <div className="p-4 sm:p-5 border-b border-line-subtle bg-surface">
           <form
             onSubmit={handleSubmitLeave}
             className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end text-xs"
@@ -676,7 +653,7 @@ export function AccountProfileView({ role }: AccountProfileViewProps) {
             <div className="md:col-span-2">
               <label
                 htmlFor="leave-type"
-                className="block text-[11px] font-bold text-slate-700 uppercase mb-1"
+                className="block text-[11px] font-bold text-ink-muted uppercase mb-1"
               >
                 Leave Type
               </label>
@@ -684,7 +661,7 @@ export function AccountProfileView({ role }: AccountProfileViewProps) {
                 id="leave-type"
                 value={leaveType}
                 onChange={(e) => setLeaveType(e.target.value as LeaveType)}
-                className="w-full border border-[#D9D4CA] rounded-sm px-2.5 py-2 bg-white text-[#141B24]"
+                className="erp-input text-xs"
               >
                 <option value="PERSONAL">Personal</option>
                 <option value="MEDICAL">Medical</option>
@@ -695,7 +672,7 @@ export function AccountProfileView({ role }: AccountProfileViewProps) {
             <div className="md:col-span-2">
               <label
                 htmlFor="leave-from"
-                className="block text-[11px] font-bold text-slate-700 uppercase mb-1"
+                className="block text-[11px] font-bold text-ink-muted uppercase mb-1"
               >
                 From Date
               </label>
@@ -705,13 +682,13 @@ export function AccountProfileView({ role }: AccountProfileViewProps) {
                 required
                 value={fromDate}
                 onChange={(e) => setFromDate(e.target.value)}
-                className="w-full border border-[#D9D4CA] rounded-sm px-2.5 py-2 bg-white text-[#141B24]"
+                className="erp-input text-xs"
               />
             </div>
             <div className="md:col-span-2">
               <label
                 htmlFor="leave-to"
-                className="block text-[11px] font-bold text-slate-700 uppercase mb-1"
+                className="block text-[11px] font-bold text-ink-muted uppercase mb-1"
               >
                 To Date
               </label>
@@ -721,13 +698,13 @@ export function AccountProfileView({ role }: AccountProfileViewProps) {
                 required
                 value={toDate}
                 onChange={(e) => setToDate(e.target.value)}
-                className="w-full border border-[#D9D4CA] rounded-sm px-2.5 py-2 bg-white text-[#141B24]"
+                className="erp-input text-xs"
               />
             </div>
             <div className="md:col-span-4">
               <label
                 htmlFor="leave-reason"
-                className="block text-[11px] font-bold text-slate-700 uppercase mb-1"
+                className="block text-[11px] font-bold text-ink-muted uppercase mb-1"
               >
                 Reason
               </label>
@@ -738,14 +715,14 @@ export function AccountProfileView({ role }: AccountProfileViewProps) {
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
                 placeholder="State reason clearly"
-                className="w-full border border-[#D9D4CA] rounded-sm px-3 py-2 bg-white text-[#141B24]"
+                className="erp-input text-xs"
               />
             </div>
             <div className="md:col-span-2">
               <button
                 type="submit"
                 disabled={leaveSaving || loading}
-                className="w-full px-3 py-2 text-xs font-bold bg-[#1B365D] text-white rounded-sm hover:bg-[#142947] disabled:opacity-50 cursor-pointer"
+                className="erp-btn-primary w-full px-3 py-2 text-xs font-bold disabled:opacity-50"
               >
                 {leaveSaving ? "Sending..." : "Submit Request"}
               </button>
@@ -755,7 +732,7 @@ export function AccountProfileView({ role }: AccountProfileViewProps) {
 
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-[#F9F8F5] text-slate-600 border-b border-[#D9D4CA] font-bold uppercase text-[10px] tracking-wider">
+            <thead className="erp-table-head">
               <tr>
                 <th className="px-4 py-3">ID</th>
                 <th className="px-4 py-3">Type</th>
@@ -765,13 +742,10 @@ export function AccountProfileView({ role }: AccountProfileViewProps) {
                 <th className="px-4 py-3 text-center">Status</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#ECE9E2]">
+            <tbody className="divide-y divide-line-subtle">
               {leaves.length === 0 ? (
                 <tr>
-                  <td
-                    colSpan={6}
-                    className="py-8 text-center text-slate-500 text-xs"
-                  >
+                  <td colSpan={6} className="py-8 text-center text-ink-muted text-xs">
                     {loading
                       ? "Loading leave requests..."
                       : "No leave requests submitted."}
@@ -779,28 +753,28 @@ export function AccountProfileView({ role }: AccountProfileViewProps) {
                 </tr>
               ) : (
                 leaves.map((lv) => (
-                  <tr key={lv.leaveId} className="hover:bg-[#F9F8F5]">
-                    <td className="px-4 py-3 font-mono font-bold text-[#1B365D]">
+                  <tr key={lv.leaveId} className="hover:bg-surface-muted">
+                    <td className="px-4 py-3 font-mono font-bold text-accent">
                       #{lv.leaveId}
                     </td>
-                    <td className="px-4 py-3 font-semibold text-[#141B24]">
+                    <td className="px-4 py-3 font-semibold text-ink">
                       {lv.leaveType}
                     </td>
-                    <td className="px-4 py-3 font-mono text-slate-700">
+                    <td className="px-4 py-3 font-mono text-ink-muted">
                       {lv.fromDate} to {lv.toDate}
                     </td>
-                    <td className="px-4 py-3 text-slate-700">{lv.reason}</td>
-                    <td className="px-4 py-3 text-slate-600">
+                    <td className="px-4 py-3 text-ink">{lv.reason}</td>
+                    <td className="px-4 py-3 text-ink-muted">
                       {lv.reviewerComment || "—"}
                     </td>
                     <td className="px-4 py-3 text-center">
                       <span
-                        className={`text-[10px] font-bold px-2 py-0.5 rounded-sm border uppercase tracking-wider ${
+                        className={`erp-stamp ${
                           lv.status === "APPROVED"
-                            ? "bg-emerald-50 text-emerald-800 border-emerald-200"
+                            ? "erp-stamp-ok"
                             : lv.status === "REJECTED"
-                            ? "bg-red-50 text-red-800 border-red-200"
-                            : "bg-amber-50 text-amber-800 border-amber-200"
+                            ? "erp-stamp-err"
+                            : "erp-stamp-warn"
                         }`}
                       >
                         {lv.status}

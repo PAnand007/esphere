@@ -14,6 +14,7 @@ export function SignupForm() {
   const [phone, setPhone] = useState("");
   const [department, setDepartment] = useState("CSE");
   const [year, setYear] = useState("3");
+  const [designation, setDesignation] = useState("Assistant Professor");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -22,7 +23,9 @@ export function SignupForm() {
   const [isLoading, setIsLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
-  const [pendingVerifyEmail, setPendingVerifyEmail] = useState<string | null>(null);
+  const [pendingVerifyEmail, setPendingVerifyEmail] = useState<string | null>(
+    null
+  );
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -35,7 +38,9 @@ export function SignupForm() {
       return;
     }
     if (!identifier.trim()) {
-      setErrorMsg(`Enter your ${role === "student" ? "roll number" : "employee code"}.`);
+      setErrorMsg(
+        `Enter your ${role === "student" ? "roll number" : "employee code"}.`
+      );
       return;
     }
     if (!email.trim() || !email.includes("@")) {
@@ -71,10 +76,16 @@ export function SignupForm() {
         phone,
         department,
         ...(role === "student"
-          ? { rollNo: identifier.trim(), currentYear: Number(year) || undefined }
-          : { employeeCode: identifier.trim() }),
+          ? {
+              rollNo: identifier.trim(),
+              currentYear: Number(year) || undefined,
+            }
+          : {
+              employeeCode: identifier.trim(),
+              designation,
+            }),
       });
-      if (res && res.token) {
+      if (res?.token) {
         setAuthToken(res.token);
         localStorage.setItem("edusphere_user", JSON.stringify(res));
       }
@@ -88,7 +99,7 @@ export function SignupForm() {
       }
     } catch (err: unknown) {
       if (isNetworkError(err)) {
-        setErrorMsg(`Cannot connect to backend server at ${API_BASE_URL}.`);
+        setErrorMsg(`Cannot connect to server at ${API_BASE_URL}.`);
       } else {
         setErrorMsg(
           err instanceof Error ? err.message : "Account creation failed."
@@ -100,62 +111,73 @@ export function SignupForm() {
   };
 
   return (
-    <div>
-      <div className="mb-5">
-        <h1 className="text-xl font-bold text-[#141B24] tracking-tight">
+    <div className="space-y-4">
+      <div>
+        <h1 className="text-lg font-bold text-ink tracking-tight">
           Register Account
         </h1>
-        <p className="text-xs text-slate-600 mt-1">
+        <p className="text-xs text-ink-muted mt-1">
           Create a student or faculty account with your institute records.
         </p>
       </div>
 
-      <div className="mb-5 grid grid-cols-2 border border-[#D9D4CA] rounded-sm overflow-hidden">
+      <div
+        className="grid grid-cols-2 border border-line rounded-sm overflow-hidden"
+        role="group"
+        aria-label="Registration role"
+      >
         <button
           type="button"
+          aria-pressed={role === "student"}
           onClick={() => setRole("student")}
           className={`py-2 text-xs font-semibold cursor-pointer ${
             role === "student"
-              ? "bg-[#1B365D] text-white"
-              : "bg-[#F9F8F5] text-slate-700 hover:bg-[#EAE6DD]"
+              ? "bg-accent text-white"
+              : "bg-surface-muted text-ink-muted hover:bg-rail hover:text-ink"
           }`}
         >
-          Student Registration
+          Student
         </button>
         <button
           type="button"
+          aria-pressed={role === "faculty"}
           onClick={() => setRole("faculty")}
           className={`py-2 text-xs font-semibold cursor-pointer ${
             role === "faculty"
-              ? "bg-[#1B365D] text-white"
-              : "bg-[#F9F8F5] text-slate-700 hover:bg-[#EAE6DD]"
+              ? "bg-accent text-white"
+              : "bg-surface-muted text-ink-muted hover:bg-rail hover:text-ink"
           }`}
         >
-          Faculty Registration
+          Faculty
         </button>
       </div>
 
       {errorMsg && (
-        <div className="mb-4 p-3 bg-red-50 border border-red-200 text-red-800 rounded-sm text-xs">
+        <div
+          role="alert"
+          className="p-3 erp-stamp-err rounded-sm text-xs font-medium"
+        >
           {errorMsg}
         </div>
       )}
 
       {successMsg && (
-        <div className="mb-4 p-3 bg-emerald-50 border border-emerald-200 text-emerald-900 rounded-sm text-xs">
+        <div role="status" className="p-3 erp-stamp-ok rounded-sm text-xs">
           <div className="font-semibold mb-2">{successMsg}</div>
           <div className="flex flex-wrap gap-2">
             {pendingVerifyEmail ? (
               <Link
-                href={`/verify-email?email=${encodeURIComponent(pendingVerifyEmail)}`}
-                className="inline-block px-3 py-1.5 bg-[#1B365D] text-white rounded-sm text-xs font-semibold hover:bg-[#142847]"
+                href={`/verify-email?email=${encodeURIComponent(
+                  pendingVerifyEmail
+                )}`}
+                className="erp-btn-primary inline-block px-3 py-1.5 text-xs font-semibold"
               >
                 Verify Email
               </Link>
             ) : (
               <Link
                 href="/login"
-                className="inline-block px-3 py-1.5 bg-emerald-800 text-white rounded-sm text-xs font-semibold hover:bg-emerald-900"
+                className="inline-block px-3 py-1.5 bg-ok text-white rounded-sm text-xs font-semibold"
               >
                 Go to Sign In
               </Link>
@@ -164,25 +186,34 @@ export function SignupForm() {
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={handleSubmit} className="space-y-3.5">
         <div>
-          <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-            Full Legal Name
+          <label
+            htmlFor="signup-name"
+            className="block text-xs font-semibold text-ink mb-1"
+          >
+            Full Name
           </label>
           <input
+            id="signup-name"
             type="text"
+            autoComplete="name"
             value={fullName}
             onChange={(e) => setFullName(e.target.value)}
-            placeholder="As on admission / HR record"
+            placeholder="Full name on institute record"
             className="erp-input"
           />
         </div>
 
         <div>
-          <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-            {role === "student" ? "Roll Number / Student ID" : "Faculty Employee Code"}
+          <label
+            htmlFor="signup-id"
+            className="block text-xs font-semibold text-ink mb-1"
+          >
+            {role === "student" ? "Roll Number" : "Faculty Employee Code"}
           </label>
           <input
+            id="signup-id"
             type="text"
             value={identifier}
             onChange={(e) => setIdentifier(e.target.value.toUpperCase())}
@@ -193,11 +224,16 @@ export function SignupForm() {
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-              Official Email
+            <label
+              htmlFor="signup-email"
+              className="block text-xs font-semibold text-ink mb-1"
+            >
+              Institute Email
             </label>
             <input
+              id="signup-email"
               type="email"
+              autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="name@abctech.edu"
@@ -206,11 +242,16 @@ export function SignupForm() {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+            <label
+              htmlFor="signup-phone"
+              className="block text-xs font-semibold text-ink mb-1"
+            >
               Phone Number
             </label>
             <input
+              id="signup-phone"
               type="tel"
+              autoComplete="tel"
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
               placeholder="+91 98765 43210"
@@ -221,10 +262,14 @@ export function SignupForm() {
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-              Department / Branch
+            <label
+              htmlFor="signup-dept"
+              className="block text-xs font-semibold text-ink mb-1"
+            >
+              Department
             </label>
             <select
+              id="signup-dept"
               value={department}
               onChange={(e) => setDepartment(e.target.value)}
               className="erp-input"
@@ -239,11 +284,15 @@ export function SignupForm() {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+            <label
+              htmlFor="signup-year"
+              className="block text-xs font-semibold text-ink mb-1"
+            >
               {role === "student" ? "Academic Year" : "Designation"}
             </label>
             {role === "student" ? (
               <select
+                id="signup-year"
                 value={year}
                 onChange={(e) => setYear(e.target.value)}
                 className="erp-input"
@@ -255,26 +304,33 @@ export function SignupForm() {
               </select>
             ) : (
               <select
-                value={year}
-                onChange={(e) => setYear(e.target.value)}
+                id="signup-year"
+                value={designation}
+                onChange={(e) => setDesignation(e.target.value)}
                 className="erp-input"
               >
-                <option value="prof">Professor &amp; HOD</option>
-                <option value="assoc">Associate Professor</option>
-                <option value="asst">Assistant Professor</option>
-                <option value="lecturer">Lecturer / Lab Instructor</option>
+                <option value="Professor & HOD">Professor &amp; HOD</option>
+                <option value="Professor">Professor</option>
+                <option value="Associate Professor">Associate Professor</option>
+                <option value="Assistant Professor">Assistant Professor</option>
+                <option value="Lab Instructor">Lab Instructor</option>
               </select>
             )}
           </div>
         </div>
 
         <div>
-          <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-            Password (minimum 8 characters)
+          <label
+            htmlFor="signup-password"
+            className="block text-xs font-semibold text-ink mb-1"
+          >
+            Password
           </label>
           <div className="relative">
             <input
+              id="signup-password"
               type={showPassword ? "text" : "password"}
+              autoComplete="new-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="Minimum 8 characters"
@@ -283,7 +339,7 @@ export function SignupForm() {
             <button
               type="button"
               onClick={() => setShowPassword(!showPassword)}
-              className="absolute inset-y-0 right-0 px-3 text-[11px] font-semibold text-slate-600 hover:text-[#141B24] cursor-pointer"
+              className="absolute inset-y-0 right-0 px-3 text-[11px] font-semibold text-ink-muted hover:text-ink cursor-pointer"
             >
               {showPassword ? "Hide" : "Show"}
             </button>
@@ -291,11 +347,16 @@ export function SignupForm() {
         </div>
 
         <div>
-          <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+          <label
+            htmlFor="signup-confirm"
+            className="block text-xs font-semibold text-ink mb-1"
+          >
             Confirm Password
           </label>
           <input
+            id="signup-confirm"
             type={showPassword ? "text" : "password"}
+            autoComplete="new-password"
             value={confirmPassword}
             onChange={(e) => setConfirmPassword(e.target.value)}
             placeholder="Re-enter password"
@@ -303,16 +364,14 @@ export function SignupForm() {
           />
         </div>
 
-        <label className="flex items-start gap-2 cursor-pointer text-xs text-slate-600 select-none">
+        <label className="flex items-start gap-2 cursor-pointer text-xs text-ink-muted select-none">
           <input
             type="checkbox"
             checked={termsAccepted}
             onChange={(e) => setTermsAccepted(e.target.checked)}
-            className="mt-0.5 w-4 h-4 accent-[#1B365D] border-slate-300 shrink-0"
+            className="mt-0.5 w-4 h-4 accent-accent border-line shrink-0"
           />
-          <span>
-            I agree to the Institute Policy and Terms of Use.
-          </span>
+          <span>I agree to the Institute Policy and Terms of Use.</span>
         </label>
 
         <button
@@ -323,13 +382,6 @@ export function SignupForm() {
           {isLoading ? "Submitting..." : "Create Account"}
         </button>
       </form>
-
-      <div className="mt-5 pt-4 border-t border-[#D9D4CA] text-center text-xs text-slate-600">
-        Already registered?{" "}
-        <Link href="/login" className="text-[#1B365D] font-semibold underline hover:no-underline">
-          Sign In
-        </Link>
-      </div>
     </div>
   );
 }

@@ -4,11 +4,10 @@ import { SummaryMetrics } from "@/components/student/SummaryMetrics";
 import { AttendanceOverview } from "@/components/student/AttendanceOverview";
 import { SemesterTrendChart } from "@/components/student/SemesterTrendChart";
 import { TodaySchedule } from "@/components/student/TodaySchedule";
-import { QuickAccessGrid } from "@/components/student/QuickAccessGrid";
 
 export const metadata: Metadata = {
-  title: "Student Dashboard | College ERP Portal",
-  description: "Academic progress, attendance metrics, exam timetables, and student resources.",
+  title: "Academic Summary | ABC Institute ERP",
+  description: "Academic progress, attendance register, and class schedule.",
 };
 
 export default function StudentDashboardPage() {
@@ -28,9 +27,6 @@ export default function StudentDashboardPage() {
           <TodaySchedule />
         </div>
       </div>
-
-      <QuickAccessGrid />
     </div>
   );
 }
-
